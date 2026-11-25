@@ -34,7 +34,7 @@ export function parseCsv(text: string): RawValue[] {
   if (!values.length) throw new Error("CSV contains no finite observations");
   return values;
 }
-export function parseYahoo(text: string): RawValue[] {
+export function parseYahoo(text: string, adjusted = false): RawValue[] {
   const chart = JSON.parse(text).chart;
   if (chart?.error)
     throw new Error(`Yahoo: ${chart.error.description || chart.error.code}`);
@@ -44,7 +44,9 @@ export function parseYahoo(text: string): RawValue[] {
       `Expected daily Yahoo bars, got ${r?.meta?.dataGranularity}`,
     );
   const timestamps = r?.timestamp,
-    closes = r?.indicators?.quote?.[0]?.close;
+    closes = adjusted
+      ? r?.indicators?.adjclose?.[0]?.adjclose
+      : r?.indicators?.quote?.[0]?.close;
   if (
     !Array.isArray(timestamps) ||
     !Array.isArray(closes) ||
@@ -66,7 +68,7 @@ export function normalize(
   values: RawValue[],
   series: SeriesDef,
   asOf: string,
-  firstSeenAt: string,
+  firstSeenAt: string | null,
   source: string,
 ): Observation[] {
   const byDate = new Map<string, Observation>();
@@ -92,7 +94,11 @@ export function sourceUrl(series: SeriesDef, asOf: string) {
   if (series.provider === "fred")
     return `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(series.symbol)}`;
   const period1 = Date.parse("1990-01-01T00:00:00Z") / 1000,
-    period2 = Date.parse(asOf + "T00:00:00Z") / 1000;
+    period2 =
+      Date.parse(
+        (series.id === "gold" && asOf < "2005-01-01" ? "2005-01-01" : asOf) +
+          "T00:00:00Z",
+      ) / 1000;
   return `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(series.symbol)}?period1=${period1}&period2=${period2}&interval=1d`;
 }
 export async function fetchText(url: string) {

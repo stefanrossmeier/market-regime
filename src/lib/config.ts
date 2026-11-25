@@ -39,10 +39,10 @@ export const REGISTRY: SeriesDef[] = [
   },
   {
     id: "gold",
-    label: "Gold · GLD proxy",
+    label: "Gold return index · spot then GLD",
     symbol: "GLD",
     provider: "yahoo",
-    unit: "usd",
+    unit: "index",
     core: true,
     maxAge: 10,
     availability: "next-day",
@@ -106,6 +106,17 @@ export const REGISTRY: SeriesDef[] = [
     core: false,
     maxAge: 75,
     availability: "monthly",
+  },
+  {
+    id: "spx_total_return",
+    label: "SPY adjusted · evaluation benchmark",
+    symbol: "SPY",
+    provider: "yahoo",
+    unit: "index",
+    core: false,
+    maxAge: 10,
+    availability: "next-day",
+    adjusted: true,
   },
 ];
 export const RULES = {

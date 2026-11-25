@@ -8,6 +8,7 @@ export type SeriesDef = {
   unit: Unit;
   core: boolean;
   maxAge: number;
+  adjusted?: boolean;
   availability: "next-day" | "two-business-days" | "monthly" | "same-day";
 };
 export type Observation = {
@@ -16,7 +17,7 @@ export type Observation = {
   value: number;
   availableDate: string;
   source: string;
-  firstSeenAt: string;
+  firstSeenAt: string | null;
 };
 export type Point = {
   value: number | null;
@@ -84,6 +85,66 @@ export type Coverage = {
   latest: Point;
   core: boolean;
 };
+export type SignalEvent = {
+  date: string;
+  period: string;
+  kind:
+    | "defensive"
+    | "buy-lost"
+    | "deterioration"
+    | "buy-regained"
+    | "defensive-easing"
+    | "improvement";
+  direction: "improving" | "deteriorating";
+  label: string;
+  score: number;
+  priorScore: number;
+  provisional: boolean;
+};
+export type ResearchSignal = {
+  id: string;
+  label: string;
+  cadence: string;
+  stance: "Buy" | "Sell" | null;
+  value: number | null;
+  threshold: number | null;
+  date: string | null;
+  description: string;
+  source: string;
+  adaptation: string;
+};
+export type ResearchEvent = {
+  date: string;
+  observationDate: string;
+  rule: string;
+  label: string;
+  direction: "Buy" | "Sell";
+  provisional: boolean;
+};
+export type EvaluationRow = {
+  rule: string;
+  label: string;
+  direction: "Buy" | "Sell";
+  horizon: number;
+  sample: "earlier" | "later";
+  n: number;
+  wins: number;
+  winRate: number | null;
+  meanEdge: number | null;
+  qualified: boolean;
+  skippedOverlap: number;
+};
+export type Research = {
+  signals: ResearchSignal[];
+  events: ResearchEvent[];
+  evaluation: EvaluationRow[];
+  benchmark: string;
+  primaryHorizon: number;
+  split: string;
+  roundTripCost: number;
+  definition: string;
+  baseRates: { horizon: number; n: number; buyWinRate: number | null }[];
+};
 export type Dashboard = {
   schema: "features-v1";
   ruleVersion: "rules-v1";
@@ -95,6 +156,8 @@ export type Dashboard = {
   vintageNotice: string;
   rows: FeatureRow[];
   transitions: Transition[];
+  events: SignalEvent[];
+  research: Research;
   coverage: Coverage[];
   registry: SeriesDef[];
   warnings: string[];

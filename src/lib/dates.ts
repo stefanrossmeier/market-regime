@@ -37,3 +37,12 @@ export function availableDate(date: string, rule: string) {
   if (rule === "monthly") return nextMonth(date.slice(0, 7)).slice(0, 8) + "15";
   return date;
 }
+
+export function currentDate() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: process.env.REGIME_TIME_ZONE || "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}

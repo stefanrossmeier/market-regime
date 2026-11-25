@@ -267,7 +267,10 @@ export function applyStates(input: FeatureRow[]): {
     const row = { ...r };
     row.changed = false;
     if (row.complete) {
-      if (row.candidateState == null || row.candidateState === confirmed) {
+      if (
+        row.candidateState == null ||
+        (row.candidateState === confirmed && since !== null)
+      ) {
         pending = null;
         count = 0;
       } else {
@@ -280,14 +283,15 @@ export function applyStates(input: FeatureRow[]): {
           const from = confirmed;
           confirmed = row.candidateState;
           since = row.decisionDate;
-          row.changed = true;
-          transitions.push({
-            date: since,
-            period: row.period,
-            from,
-            to: confirmed,
-            score: row.score!,
-          });
+          row.changed = confirmed !== from;
+          if (row.changed)
+            transitions.push({
+              date: since,
+              period: row.period,
+              from,
+              to: confirmed,
+              score: row.score!,
+            });
           pending = null;
           count = 0;
         }

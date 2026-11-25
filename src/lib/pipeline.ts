@@ -7,7 +7,11 @@ import {
   RULES,
   VINTAGE_NOTICE,
 } from "./config";
-import { isoDate, validDate } from "./dates";
+import { currentDate, validDate } from "./dates";
+import { parseBoeGold, linkGoldHistory } from "./history";
+import { detectEvents } from "./events";
+import { establishedSignals } from "./research";
+import { evaluateEvents, benchmarkBaseRates, EVALUATION } from "./evaluation";
 import {
   fetchText,
   normalize,
@@ -43,8 +47,8 @@ export type PipelineOptions = {
 };
 export async function updatePipeline(options: PipelineOptions = {}) {
   const root = options.root || dataRoot(),
-    asOf = options.asOf || isoDate(new Date());
-  if (!validDate(asOf) || asOf > isoDate(new Date()) || asOf < "1990-01-01")
+    asOf = options.asOf || currentDate();
+  if (!validDate(asOf) || asOf > currentDate() || asOf < "1990-01-01")
     throw new Error("asOf must be a real date from 1990 through today");
   const unlock = await acquireLock(root),
     startedAt = new Date().toISOString(),
@@ -152,7 +156,7 @@ export async function updatePipeline(options: PipelineOptions = {}) {
           manifest.sources.push(source);
           await checkpoint();
           // Validate each payload before proceeding; malformed raw responses are still retained.
-          if (series.provider === "yahoo") parseYahoo(text);
+          if (series.provider === "yahoo") parseYahoo(text, series.adjusted);
           else parseCsv(text);
         } catch (error) {
           if (series.core)
@@ -194,7 +198,7 @@ export async function updatePipeline(options: PipelineOptions = {}) {
       try {
         parsed =
           source.series.provider === "yahoo"
-            ? parseYahoo(text)
+            ? parseYahoo(text, source.series.adjusted)
             : parseCsv(text);
       } catch (error) {
         if (source.series.core) throw error;
@@ -211,16 +215,61 @@ export async function updatePipeline(options: PipelineOptions = {}) {
         source.provider,
       );
     }
+    const historicalMeta = await jsonFile<{
+      gold: { sha256: string };
+      credit: { sha256: string };
+      retrievedAt: string;
+    }>(path.join(PROJECT_ROOT, "reference", "historical-sources.json"));
+    // These frozen original payloads are reference inputs, not live fallback providers.
+    const goldRaw = await fs.readFile(
+      path.join(PROJECT_ROOT, "reference", "gold-boe-original.csv"),
+      "utf8",
+    );
+    const creditRaw = await fs.readFile(
+      path.join(PROJECT_ROOT, "reference", "hy-history-fred-mirror.csv"),
+      "utf8",
+    );
+    if (
+      sha256(goldRaw) !== historicalMeta.gold.sha256 ||
+      sha256(creditRaw) !== historicalMeta.credit.sha256
+    )
+      throw new Error("Historical reference checksum mismatch");
+    await fs.writeFile(path.join(bronze, "gold-boe-original.csv"), goldRaw, {
+      flag: "wx",
+    });
+    await fs.writeFile(
+      path.join(bronze, "hy-history-fred-mirror.csv"),
+      creditRaw,
+      { flag: "wx" },
+    );
+    await atomicJson(
+      path.join(bronze, "historical-sources.json"),
+      historicalMeta,
+    );
+    const goldDef = REGISTRY.find((s) => s.id === "gold")!;
+    observations.gold = linkGoldHistory(
+      normalize(
+        parseBoeGold(goldRaw),
+        goldDef,
+        asOf,
+        historicalMeta.retrievedAt,
+        "Bank of England",
+      ),
+      observations.gold || [],
+    );
     const seedPath = path.join(PROJECT_ROOT, "reference", "legacy-hy-oas.csv");
     const seed = retainedSeed?.text || (await fs.readFile(seedPath, "utf8"));
     const hy = REGISTRY.find((s) => s.id === "hy_oas")!;
     observations.hy_oas = mergeObservations(
-      normalize(
-        parseCsv(seed),
-        hy,
-        asOf,
-        "unknown (legacy archive)",
-        "legacy-archive",
+      mergeObservations(
+        normalize(
+          parseCsv(creditRaw),
+          hy,
+          asOf,
+          null,
+          "historical FRED mirror",
+        ),
+        normalize(parseCsv(seed), hy, asOf, null, "legacy-archive"),
       ),
       observations.hy_oas || [],
     );
@@ -303,7 +352,8 @@ export async function updatePipeline(options: PipelineOptions = {}) {
       id: s.id,
       label: s.label,
       unit: s.unit,
-      provider: s.provider,
+      provider:
+        s.id === "gold" ? "BoE / Yahoo · linked return index" : s.provider,
       core: s.core,
       firstDate: observations[s.id]?.[0]?.date || null,
       lastDate: observations[s.id]?.at(-1)?.date || null,
@@ -318,6 +368,33 @@ export async function updatePipeline(options: PipelineOptions = {}) {
           `${s.label} is ${s.latest.status}; latest observation ${s.latest.sourceDate || "none"}`,
       ),
     );
+    const established = establishedSignals(
+      observations.sp500,
+      rows,
+      asOf,
+      panels.commonStart,
+    );
+    const research = {
+      ...established,
+      evaluation: evaluateEvents(
+        established.events,
+        observations.spx_total_return || [],
+        observations.fed_funds,
+        asOf,
+      ),
+      benchmark: "SPY adjusted close vs known-at-signal DFF cash proxy",
+      primaryHorizon: EVALUATION.primary,
+      split: EVALUATION.split,
+      roundTripCost: EVALUATION.roundTripCost,
+      definition:
+        "Correct = direction beats the alternative over the chosen horizon after 10bp round-trip cost. Later-period selection: >50% wins, at least 10 nonoverlapping matured events, positive mean net edge.",
+      baseRates: benchmarkBaseRates(
+        observations.spx_total_return || [],
+        observations.fed_funds,
+        asOf,
+        panels.commonStart,
+      ),
+    };
     const dashboard: Dashboard = {
       schema: "features-v1",
       ruleVersion: "rules-v1",
@@ -329,19 +406,29 @@ export async function updatePipeline(options: PipelineOptions = {}) {
       vintageNotice: VINTAGE_NOTICE,
       rows,
       transitions,
+      events: detectEvents(rows),
+      research,
       coverage,
       registry,
       warnings: manifest.warnings,
-      configHash: sha256(JSON.stringify({ RULES, registry })),
+      configHash: sha256(
+        JSON.stringify({ RULES, registry, historicalMeta, seedMeta }),
+      ),
     };
     await fs.mkdir(gold, { recursive: true });
     await atomicJson(path.join(gold, "rules.json"), {
       RULES,
       registry,
       seed: seedMeta,
+      historicalInputs: historicalMeta,
       configHash: dashboard.configHash,
     });
     await atomicJson(path.join(gold, "dashboard.json"), dashboard);
+    await writeCsv(path.join(gold, "research-events.csv"), research.events);
+    await writeCsv(
+      path.join(gold, "signal-evaluation.csv"),
+      research.evaluation,
+    );
     await writeCsv(
       path.join(gold, "features.csv"),
       rows.map((r) => ({
@@ -361,6 +448,11 @@ export async function updatePipeline(options: PipelineOptions = {}) {
         pendingCount: r.pendingCount,
         warning: r.warning,
         changed: r.changed,
+        warningEvent:
+          dashboard.events.find((e) => e.period === r.period)?.label || null,
+        eventProvisional:
+          dashboard.events.find((e) => e.period === r.period)?.provisional ??
+          null,
         ...Object.fromEntries(
           r.components.map((c) => ["vote_" + c.id, c.vote]),
         ),

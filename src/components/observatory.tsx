@@ -26,6 +26,7 @@ import {
   ReferenceArea,
   ReferenceLine,
 } from "recharts";
+import ResearchPanel from "./research-panel";
 import type { Dashboard, FeatureRow, State, UpdateStatus } from "@/lib/types";
 const colors: Record<State, string> = {
   Buy: "#13886b",
@@ -72,7 +73,7 @@ function Score({ value }: { value: number | null }) {
   return (
     <div className="score-meter">
       <div className="score-track">
-        <i style={{ left: `${((value ?? 0) + 100) / 2}%` }} />
+        {value != null && <i style={{ left: `${(value + 100) / 2}%` }} />}
       </div>
       <div className="score-labels">
         <span>Defensive −100</span>
@@ -84,7 +85,12 @@ function Score({ value }: { value: number | null }) {
 export default function Observatory() {
   const [data, setData] = useState<Dashboard | null>(null),
     [selected, setSelected] = useState(""),
-    [range, setRange] = useState("5Y"),
+    [range, setRange] = useState("All"),
+    [windowStart, setWindowStart] = useState(""),
+    [windowEnd, setWindowEnd] = useState(""),
+    [showWarnings, setShowWarnings] = useState(true),
+    [markerRule, setMarkerRule] = useState("sma10m"),
+    [logPrice, setLogPrice] = useState(true),
     [comparison, setComparison] = useState(false),
     [error, setError] = useState<string | null>(null),
     [status, setStatus] = useState<UpdateStatus | null>(null),
@@ -184,7 +190,14 @@ export default function Observatory() {
           : range === "10Y"
             ? 120
             : data.rows.length;
-    const slice = data.rows.slice(-n),
+    const slice =
+        range === "Custom"
+          ? data.rows.filter(
+              (r) =>
+                (!windowStart || r.period >= windowStart) &&
+                (!windowEnd || r.period <= windowEnd),
+            )
+          : data.rows.slice(-n),
       first = slice.find(
         (r) => r.values.sp500.value != null && r.values.gold.value != null,
       );
@@ -201,12 +214,18 @@ export default function Observatory() {
           ? (100 * r.values.gold.value) / first.values.gold.value!
           : null,
     }));
-  }, [data, range]);
+  }, [data, range, windowStart, windowEnd]);
   const bands = useMemo(() => {
     if (!data || !chartRows.length) return [];
-    const start = chartRows[0].timestamp,
+    const firstConfirmed = data.rows.find((r) => r.confirmedSince !== null);
+    if (!firstConfirmed) return [];
+    const start = Math.max(
+        chartRows[0].timestamp,
+        Date.parse(firstConfirmed.confirmedSince!),
+      ),
       end = chartRows.at(-1)!.timestamp;
-    let state: State = "Neutral",
+    if (start > end) return [];
+    let state: State = firstConfirmed.confirmedState,
       cursor = start;
     for (const t of data.transitions)
       if (Date.parse(t.date) <= start) state = t.to;
@@ -221,6 +240,34 @@ export default function Observatory() {
     spans.push({ start: cursor, end, state });
     return spans;
   }, [data, chartRows]);
+  const visibleEvents = (
+    markerRule === "composite"
+      ? (data?.events || []).map((e) => ({
+          date: e.date,
+          period: e.period,
+          label: e.label,
+          provisional: e.provisional,
+          improving: e.direction === "improving",
+          defensive: e.kind === "defensive",
+          detail: `${fmt(e.priorScore)} → ${fmt(e.score)}`,
+        }))
+      : (data?.research?.events || [])
+          .filter((e) => e.rule === markerRule)
+          .map((e) => ({
+            date: e.date,
+            period: e.observationDate.slice(0, 7),
+            label: `${e.direction} · ${e.label}`,
+            provisional: e.provisional,
+            improving: e.direction === "Buy",
+            defensive: e.direction === "Sell",
+            detail: "Price-rule crossing",
+          }))
+  ).filter(
+    (e) =>
+      chartRows.length &&
+      Date.parse(e.date) >= chartRows[0].timestamp &&
+      Date.parse(e.date) <= chartRows.at(-1)!.timestamp,
+  );
   const selectChartMonth = (label: unknown) => {
     if (typeof label === "number" && data) {
       const match = data.rows.find((r) => Date.parse(r.date) === label);
@@ -343,7 +390,7 @@ export default function Observatory() {
             >
               <div className="summary-card state-card">
                 <div className="card-label">
-                  CONFIRMED REGIME
+                  CONFIRMED CONDITION · SLOW
                   <CheckCircle2 size={16} />
                 </div>
                 <Badge state={latest.confirmedState} />
@@ -440,6 +487,97 @@ export default function Observatory() {
                   ))}
                 </div>
               </div>
+              <div className="history-controls">
+                <span>
+                  <b>
+                    {chartRows[0]?.period || "No data"} —{" "}
+                    {chartRows.at(-1)?.period || "No data"}
+                  </b>{" "}
+                  · {chartRows.length} months · Full evidence from{" "}
+                  {data.firstScoreDate?.slice(0, 7) || "warming up"}
+                </span>
+                <div className="custom-window">
+                  <label>
+                    From
+                    <input
+                      aria-label="Chart window start"
+                      type="month"
+                      min={data.rows[0].period}
+                      max={windowEnd || latest.period}
+                      value={windowStart || chartRows[0]?.period || ""}
+                      onChange={(e) => {
+                        setWindowStart(e.target.value);
+                        setRange("Custom");
+                      }}
+                    />
+                  </label>
+                  <label>
+                    To
+                    <input
+                      aria-label="Chart window end"
+                      type="month"
+                      min={windowStart || data.rows[0].period}
+                      max={latest.period}
+                      value={windowEnd || chartRows.at(-1)?.period || ""}
+                      onChange={(e) => {
+                        setWindowEnd(e.target.value);
+                        setRange("Custom");
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+              <div className="marker-source">
+                <label>
+                  Signal lines
+                  <select
+                    aria-label="Signal line rule"
+                    value={markerRule}
+                    onChange={(e) => setMarkerRule(e.target.value)}
+                  >
+                    <option value="sma10m">
+                      10-month price trend · researched
+                    </option>
+                    <option value="sma50d">
+                      50-session price trend · researched
+                    </option>
+                    <option value="sma200d">
+                      200-session price trend · researched
+                    </option>
+                    <option value="momentum12m">
+                      12-month excess momentum · adaptation
+                    </option>
+                    <option value="composite">
+                      Composite evidence changes · experimental
+                    </option>
+                  </select>
+                </label>
+                <a href="#research">Inspect measured win rates</a>
+              </div>
+              <div className="warning-controls">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={showWarnings}
+                    onChange={(e) => setShowWarnings(e.target.checked)}
+                  />
+                  Show dated Buy / Sell lines
+                </label>
+                <span>
+                  Amber: weakening / lost Buy · Red: defensive threshold ·
+                  Dashed: provisional
+                </span>
+              </div>
+              <div className="price-scale">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={logPrice}
+                    onChange={(e) => setLogPrice(e.target.checked)}
+                  />
+                  Log price scale · compare percentage moves across decades
+                </label>
+              </div>
               <div className="chart-meta">
                 <div className="legend">
                   <span>
@@ -483,7 +621,18 @@ export default function Observatory() {
                       tick={{ fontSize: 12, fill: "#7a8796" }}
                     />
                     <YAxis
-                      domain={["auto", "auto"]}
+                      scale={logPrice ? "log" : "linear"}
+                      domain={
+                        chartRows.length
+                          ? [
+                              Math.min(
+                                ...chartRows.map((r) => r.sp500 || Infinity),
+                              ) * 0.9,
+                              Math.max(...chartRows.map((r) => r.sp500 || 0)) *
+                                1.05,
+                            ]
+                          : [1, 2]
+                      }
                       tickFormatter={(v) => Number(v).toLocaleString()}
                       width={58}
                       tickLine={false}
@@ -527,6 +676,33 @@ export default function Observatory() {
                         strokeDasharray="3 4"
                       />
                     )}
+                    {showWarnings &&
+                      visibleEvents.map((e) => (
+                        <ReferenceLine
+                          key={e.date}
+                          x={Date.parse(e.date)}
+                          stroke={
+                            e.improving
+                              ? "#12876b"
+                              : e.defensive
+                                ? "#bd4055"
+                                : "#bf8127"
+                          }
+                          strokeWidth={e.provisional ? 2.3 : 1.3}
+                          strokeOpacity={e.provisional ? 0.95 : 0.55}
+                          strokeDasharray={e.provisional ? "5 4" : "2 3"}
+                          label={
+                            e.provisional
+                              ? {
+                                  value: "Provisional warning",
+                                  position: "insideTopRight",
+                                  fill: "#a56d22",
+                                  fontSize: 11,
+                                }
+                              : undefined
+                          }
+                        />
+                      ))}
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
@@ -649,7 +825,9 @@ export default function Observatory() {
                         labelFormatter={(v) => longMonth(String(v))}
                         formatter={(v, name) => [
                           fmt(Number(v)),
-                          name === "spxIndexed" ? "S&P 500" : "Gold · GLD",
+                          name === "spxIndexed"
+                            ? "S&P 500"
+                            : "Gold return index",
                         ]}
                       />
                       <Line
@@ -669,6 +847,63 @@ export default function Observatory() {
                 </div>
               )}
             </section>
+            <section className="panel warning-ledger">
+              <div className="panel-heading">
+                <div>
+                  <div className="eyebrow">OBSERVED EVIDENCE CHANGES</div>
+                  <h2>Warning moments</h2>
+                  <p>
+                    Dated when the evidence was available. These are
+                    observations, not promises of what follows.
+                  </p>
+                </div>
+                <span className="count-pill">
+                  {visibleEvents.length} in view
+                </span>
+              </div>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Decision date</th>
+                      <th>Warning</th>
+                      <th>Evidence</th>
+                      <th>Reading</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...visibleEvents]
+                      .reverse()
+                      .slice(0, 8)
+                      .map((e) => (
+                        <tr key={e.date} onClick={() => setSelected(e.period)}>
+                          <td>
+                            <button
+                              className="text-button"
+                              onClick={() => setSelected(e.period)}
+                            >
+                              {dateLabel(e.date)}
+                            </button>
+                          </td>
+                          <td>{e.label}</td>
+                          <td className="numeric">{e.detail}</td>
+                          <td>
+                            {e.provisional
+                              ? "Provisional MTD"
+                              : "Completed month"}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+                {!visibleEvents.length && (
+                  <p className="secondary-text">
+                    No downward warning events in this window.
+                  </p>
+                )}
+              </div>
+            </section>
+            {data.research && <ResearchPanel research={data.research} />}
             <section id="evidence" className="panel evidence-panel">
               <div className="panel-heading">
                 <div>
@@ -759,8 +994,12 @@ export default function Observatory() {
                 </div>
                 <div className="selected-status">
                   <Badge
-                    state={row.confirmedState}
-                    label={`${row.confirmedState} confirmed`}
+                    state={row.confirmedSince ? row.confirmedState : null}
+                    label={
+                      row.confirmedSince
+                        ? `${row.confirmedState} confirmed`
+                        : "Awaiting confirmation"
+                    }
                   />
                   <span>
                     {row.complete
@@ -1077,10 +1316,12 @@ export default function Observatory() {
                     <ChevronDown size={16} />
                   </summary>
                   <p>
-                    {data.vintageNotice} Gold uses GLD, not spot bullion. Legacy
-                    HY history is merged with new FRED data. Shared coverage
-                    starts {dateLabel(data.commonStart)}; the first full
-                    evidence score is{" "}
+                    {data.vintageNotice} Gold is a return index: historical Bank
+                    of England USD fixes through May 2017, then a causally
+                    linked GLD continuation. It is not a current bullion quote.
+                    Legacy HY history is merged with new FRED data. Shared
+                    coverage starts {dateLabel(data.commonStart)}; the first
+                    full evidence score is{" "}
                     {data.firstScoreDate
                       ? dateLabel(data.firstScoreDate)
                       : "not yet available"}
