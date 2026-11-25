@@ -220,6 +220,7 @@ export function calculateFeatures(
           "fed_funds",
           "hy_oas",
           "fed_funds_monthly",
+          "spx_total_return",
         ].includes(id)
       )
         for (const n of [1, 6, 12])

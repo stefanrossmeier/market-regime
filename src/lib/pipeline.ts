@@ -89,6 +89,15 @@ export async function updatePipeline(options: PipelineOptions = {}) {
     const checkpoint = () =>
       atomicJson(path.join(bronze, "manifest.json"), manifest);
     let retainedSeed: { text: string; meta: { sha256: string } } | null = null;
+    let retainedHistorical: {
+      goldRaw: string;
+      creditRaw: string;
+      meta: {
+        gold: { sha256: string };
+        credit: { sha256: string };
+        retrievedAt: string;
+      };
+    } | null = null;
     const imports = await listImports(root);
     let registry: SeriesDef[] = [...REGISTRY, ...imports.map((x) => x.series)];
     const observations: Record<string, Observation[]> = {};
@@ -121,6 +130,31 @@ export async function updatePipeline(options: PipelineOptions = {}) {
       if (sha256(seedText) !== seedMetadata.sha256)
         throw new Error("Legacy bronze seed checksum mismatch");
       retainedSeed = { text: seedText, meta: seedMetadata };
+      try {
+        retainedHistorical = {
+          goldRaw: await fs.readFile(
+            path.join(root, "bronze", pointer.runId, "gold-boe-original.csv"),
+            "utf8",
+          ),
+          creditRaw: await fs.readFile(
+            path.join(
+              root,
+              "bronze",
+              pointer.runId,
+              "hy-history-fred-mirror.csv",
+            ),
+            "utf8",
+          ),
+          meta: await jsonFile(
+            path.join(root, "bronze", pointer.runId, "historical-sources.json"),
+          ),
+        };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        manifest.warnings.push(
+          "Historical reference inputs added to a pre-extension bronze snapshot.",
+        );
+      }
       manifest.warnings.push(
         "Offline rebuild: source retrieval dates are unchanged.",
       );
@@ -215,20 +249,26 @@ export async function updatePipeline(options: PipelineOptions = {}) {
         source.provider,
       );
     }
-    const historicalMeta = await jsonFile<{
-      gold: { sha256: string };
-      credit: { sha256: string };
-      retrievedAt: string;
-    }>(path.join(PROJECT_ROOT, "reference", "historical-sources.json"));
+    const historicalMeta =
+      retainedHistorical?.meta ||
+      (await jsonFile<{
+        gold: { sha256: string };
+        credit: { sha256: string };
+        retrievedAt: string;
+      }>(path.join(PROJECT_ROOT, "reference", "historical-sources.json")));
     // These frozen original payloads are reference inputs, not live fallback providers.
-    const goldRaw = await fs.readFile(
-      path.join(PROJECT_ROOT, "reference", "gold-boe-original.csv"),
-      "utf8",
-    );
-    const creditRaw = await fs.readFile(
-      path.join(PROJECT_ROOT, "reference", "hy-history-fred-mirror.csv"),
-      "utf8",
-    );
+    const goldRaw =
+      retainedHistorical?.goldRaw ||
+      (await fs.readFile(
+        path.join(PROJECT_ROOT, "reference", "gold-boe-original.csv"),
+        "utf8",
+      ));
+    const creditRaw =
+      retainedHistorical?.creditRaw ||
+      (await fs.readFile(
+        path.join(PROJECT_ROOT, "reference", "hy-history-fred-mirror.csv"),
+        "utf8",
+      ));
     if (
       sha256(goldRaw) !== historicalMeta.gold.sha256 ||
       sha256(creditRaw) !== historicalMeta.credit.sha256
@@ -374,10 +414,26 @@ export async function updatePipeline(options: PipelineOptions = {}) {
       asOf,
       panels.commonStart,
     );
+    const evidenceDetections = detectEvents(rows);
+    const measuredEvents = [
+      ...established.events,
+      ...evidenceDetections.map((e) => ({
+        date: e.date,
+        observationDate: rows.find((r) => r.period === e.period)!.date,
+        rule: "composite",
+        label: "Composite evidence (experimental)",
+        direction: (e.direction === "improving" ? "Buy" : "Sell") as
+          "Buy" | "Sell",
+        provisional: e.provisional,
+      })),
+    ].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.rule.localeCompare(b.rule),
+    );
     const research = {
       ...established,
+      events: measuredEvents,
       evaluation: evaluateEvents(
-        established.events,
+        measuredEvents,
         observations.spx_total_return || [],
         observations.fed_funds,
         asOf,
@@ -406,13 +462,19 @@ export async function updatePipeline(options: PipelineOptions = {}) {
       vintageNotice: VINTAGE_NOTICE,
       rows,
       transitions,
-      events: detectEvents(rows),
+      events: evidenceDetections,
       research,
       coverage,
       registry,
       warnings: manifest.warnings,
       configHash: sha256(
-        JSON.stringify({ RULES, registry, historicalMeta, seedMeta }),
+        JSON.stringify({
+          RULES,
+          registry,
+          historicalMeta,
+          seedMeta,
+          EVALUATION,
+        }),
       ),
     };
     await fs.mkdir(gold, { recursive: true });

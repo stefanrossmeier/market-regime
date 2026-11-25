@@ -131,6 +131,12 @@ export default function ResearchPanel({ research }: { research: Research }) {
           </tbody>
         </table>
       </div>
+      <a
+        className="text-button scorecard-download"
+        href="/api/export?kind=evaluation"
+      >
+        Download measured outcomes CSV
+      </a>
       <div className="research-notes">
         <p>
           <b>

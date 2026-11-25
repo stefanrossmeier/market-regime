@@ -479,7 +479,11 @@ export default function Observatory() {
                     <button
                       key={v}
                       aria-pressed={range === v}
-                      onClick={() => setRange(v)}
+                      onClick={() => {
+                        setRange(v);
+                        setWindowStart("");
+                        setWindowEnd("");
+                      }}
                       className={range === v ? "active" : ""}
                     >
                       {v}
@@ -496,36 +500,51 @@ export default function Observatory() {
                   · {chartRows.length} months · Full evidence from{" "}
                   {data.firstScoreDate?.slice(0, 7) || "warming up"}
                 </span>
-                <div className="custom-window">
+                <form
+                  className="custom-window"
+                  key={range}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const fields = new FormData(e.currentTarget),
+                      start = String(fields.get("from") || ""),
+                      end = String(fields.get("to") || "");
+                    if (start && end && start > end) {
+                      setError("Chart start must not be after its end.");
+                      return;
+                    }
+                    setWindowStart(start);
+                    setWindowEnd(end);
+                    setRange("Custom");
+                  }}
+                >
                   <label>
                     From
                     <input
+                      name="from"
                       aria-label="Chart window start"
                       type="month"
                       min={data.rows[0].period}
-                      max={windowEnd || latest.period}
-                      value={windowStart || chartRows[0]?.period || ""}
-                      onChange={(e) => {
-                        setWindowStart(e.target.value);
-                        setRange("Custom");
-                      }}
+                      max={latest.period}
+                      defaultValue={windowStart || chartRows[0]?.period || ""}
+                      required
                     />
                   </label>
                   <label>
                     To
                     <input
+                      name="to"
                       aria-label="Chart window end"
                       type="month"
-                      min={windowStart || data.rows[0].period}
+                      min={data.rows[0].period}
                       max={latest.period}
-                      value={windowEnd || chartRows.at(-1)?.period || ""}
-                      onChange={(e) => {
-                        setWindowEnd(e.target.value);
-                        setRange("Custom");
-                      }}
+                      defaultValue={windowEnd || chartRows.at(-1)?.period || ""}
+                      required
                     />
                   </label>
-                </div>
+                  <button type="submit" className="window-apply">
+                    Apply
+                  </button>
+                </form>
               </div>
               <div className="marker-source">
                 <label>
@@ -564,8 +583,8 @@ export default function Observatory() {
                   Show dated Buy / Sell lines
                 </label>
                 <span>
-                  Amber: weakening / lost Buy · Red: defensive threshold ·
-                  Dashed: provisional
+                  Green: Buy / improving · Red: Sell / defensive · Dashed:
+                  provisional
                 </span>
               </div>
               <div className="price-scale">
