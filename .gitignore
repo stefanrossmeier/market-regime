@@ -6,3 +6,4 @@ data/
 .DS_Store
 coverage/
 next-env.d.ts
+*.tsbuildinfo
