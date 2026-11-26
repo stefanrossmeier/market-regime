@@ -11,13 +11,9 @@ export default async function BacktestingPage() {
     report?.portfolios.filter(
       (p) =>
         p.sample === "later" &&
-        [
-          "daily-early",
-          "daily-confirmed",
-          "daily-curve",
-          "walk-forward",
-          "buy-hold",
-        ].includes(p.rule),
+        ["daily-early", "daily-confirmed", "daily-curve", "buy-hold"].includes(
+          p.rule,
+        ),
     ) || [];
   const passingSells =
     report?.scores.filter(
@@ -44,6 +40,15 @@ export default async function BacktestingPage() {
       </p>
       <section className="panel">
         <h2>What is tested</h2>
+        <p>
+          The selector also includes the daily 50/200 SMA crossover, a buffered
+          SMA200 trend and close-based 20/10 and 55/20 breakout comparisons.
+          These were added as fixed exploratory alternatives after the earlier
+          results were inspected. Each strategy uses fixed rules.{" "}
+          <Link href="/strategies">
+            Read every strategy’s exact rules and trade-offs.
+          </Link>
+        </p>
         <p>
           The original monthly regime remains a slow description of market
           conditions. The daily experiment combines price trend with three
@@ -109,7 +114,7 @@ export default async function BacktestingPage() {
         </details>
       </section>
       <section className="panel">
-        <h2>How future leakage is prevented</h2>
+        <h2>Data dates and execution timing</h2>
         <p>
           For every historical decision, each input is restricted to
           observations already available at that date. Completed quote bars
@@ -135,8 +140,7 @@ export default async function BacktestingPage() {
           data, so this remains a latest-vintage reconstruction rather than a
           verified original-vintage simulation. Runs preserve raw inputs,
           hashes, settings and results. VIX3M uses the Cboe series distributed
-          by FRED from December 2007; Yahoo’s earlier pre-launch observations
-          are excluded.
+          by FRED from December 2007.
         </p>
         <p>
           Full baseline history starts {dashboard?.commonStart || "1997-01-02"}.
@@ -198,30 +202,18 @@ export default async function BacktestingPage() {
         </p>
       </section>
       <section className="panel">
-        <h2>Chronological comparisons and selection</h2>
+        <h2>Historical comparison periods</h2>
         <p>
-          Design sample: before 2015. Later sample: 2015 onward. Portfolio
-          wealth resets independently at that boundary, with initial stance
-          taken from already-known same-rule history. Event windows are assigned
-          by detection date and can mature across the boundary. Historical
-          charts were already inspected, so the later sample is retrospective
-          and must not be called unseen out-of-sample validation.
+          Results are shown separately before 2015 and from 2015 onward.
+          Portfolio capital resets independently at each period boundary, with
+          the starting position determined by the strategy's already-known
+          state. Event windows are assigned by detection date and can mature
+          across the boundary.
         </p>
         <p>
-          The separate backward-selected comparison chooses Buy and Sell rules
-          independently on 1 January 2015, 2020 and 2025. It may use only
-          63-session outcomes that became available strictly before that
-          selection date. Eligibility requires six nonoverlapping training
-          events, more than 50% wins and positive average net edge. Eligible
-          rules are ranked by mean edge with a fixed tie order.
-        </p>
-        <p>
-          If no rule qualifies for a direction, that fold emits no signals for
-          that direction; it does not invent a fallback exit. Holdings carry
-          across folds. Opposite selected triggers on the same day cancel. The
-          selection audit lists its chosen rules and last available training
-          outcomes. Six events is an exploratory floor with substantial
-          uncertainty.
+          Each strategy uses fixed rules. These are retrospective historical
+          comparisons; results from future observations provide the next
+          practical test.
         </p>
       </section>
       <section className="panel" id="costs">

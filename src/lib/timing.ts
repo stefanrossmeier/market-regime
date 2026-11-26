@@ -182,6 +182,22 @@ export function dailyTiming(
       sma20: sma(20),
       sma50: sma(50),
       sma200: sma(200),
+      channel20_high:
+        i < 20
+          ? null
+          : Math.max(...prices.slice(i - 20, i).map((p) => p.value)),
+      channel55_high:
+        i < 55
+          ? null
+          : Math.max(...prices.slice(i - 55, i).map((p) => p.value)),
+      channel10_low:
+        i < 10
+          ? null
+          : Math.min(...prices.slice(i - 10, i).map((p) => p.value)),
+      channel20_low:
+        i < 20
+          ? null
+          : Math.min(...prices.slice(i - 20, i).map((p) => p.value)),
       sma20_slope5: relative(sma(20), sma(20, 5)),
       sma50_slope5: relative(sma(50), sma(50, 5)),
       drawdown252:

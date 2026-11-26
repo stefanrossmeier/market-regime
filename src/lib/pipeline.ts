@@ -10,6 +10,8 @@ import {
 import { currentDate, validDate } from "./dates";
 import { parseBoeGold, linkGoldHistory } from "./history";
 import { detectEvents } from "./events";
+import { priceStrategies } from "./price-strategies";
+import { ALTERNATIVE_RULES } from "./strategies";
 import { dailyTiming, TIMING_RULES } from "./timing";
 import { buildTimingReport, BACKTEST_PROTOCOL } from "./backtesting";
 import { readBacktestCosts, eventRoundTrip } from "./backtest-config";
@@ -436,7 +438,11 @@ export async function updatePipeline(options: PipelineOptions = {}) {
     const dailySignals = dailyTiming(observations, asOf, panels.commonStart);
     const timing = buildTimingReport(
       dailySignals,
-      [...established.events, ...dailySignals.events],
+      [
+        ...established.events,
+        ...dailySignals.events,
+        ...priceStrategies(observations.sp500, asOf, panels.commonStart),
+      ],
       observations,
       asOf,
       costs,
@@ -456,7 +462,7 @@ export async function updatePipeline(options: PipelineOptions = {}) {
       split: EVALUATION.split,
       roundTripCost: eventRoundTrip(costs),
       definition:
-        "Correct = direction beats the alternative over the chosen horizon after the configured round-trip allowance. Later-period selection: >50% wins, at least 10 nonoverlapping matured events, positive mean net edge.",
+        "Correct = direction beats the alternative over the chosen horizon after the configured round-trip allowance. Later-period screen: >50% wins, at least 10 nonoverlapping matured events, positive mean net edge.",
       baseRates: benchmarkBaseRates(
         observations.spx_total_return || [],
         observations.fed_funds,
@@ -490,6 +496,7 @@ export async function updatePipeline(options: PipelineOptions = {}) {
           seedMeta,
           EVALUATION,
           TIMING_RULES,
+          ALTERNATIVE_RULES,
           BACKTEST_PROTOCOL,
           costs,
         }),
@@ -498,6 +505,7 @@ export async function updatePipeline(options: PipelineOptions = {}) {
     await fs.mkdir(gold, { recursive: true });
     await atomicJson(path.join(gold, "rules.json"), {
       RULES,
+      ALTERNATIVE_RULES,
       TIMING_RULES,
       BACKTEST_PROTOCOL,
       costs,
@@ -531,7 +539,6 @@ export async function updatePipeline(options: PipelineOptions = {}) {
     await writeCsv(path.join(gold, "timing-events.csv"), timing.events);
     await writeCsv(path.join(gold, "timing-outcomes.csv"), timing.outcomes);
     await writeCsv(path.join(gold, "timing-scores.csv"), timing.scores);
-    await writeCsv(path.join(gold, "timing-selections.csv"), timing.selections);
     await writeCsv(
       path.join(gold, "timing-portfolios.csv"),
       timing.portfolios.map(({ curve, trades, ...rest }) => rest),

@@ -296,6 +296,7 @@ export default function Observatory() {
           <nav>
             <a href="#overview">Overview</a>
             <a href="#timing">Daily signals</a>
+            <a href="/strategies">Strategies</a>
             <a href="/backtesting">Backtesting</a>
             <a href="#evidence">Evidence</a>
             <a href="#data">Data sources</a>
@@ -339,9 +340,9 @@ export default function Observatory() {
               : "Awaiting first data refresh"}
           </span>
           <span>
-            Backward-looking rules <span className="separator">·</span> No
-            fitted models <span className="separator">·</span> Daily signals &
-            monthly context
+            Past-data rules <span className="separator">·</span> No fitted
+            models <span className="separator">·</span> Daily signals & monthly
+            context
           </span>
         </div>
         {running && (
@@ -1331,7 +1332,7 @@ export default function Observatory() {
                   Six votes form a weighted score. Price trend carries twice the
                   weight; every other lens has one vote. A candidate changes the
                   confirmed state only after two consecutive completed months.
-                  All rolling windows look backward.
+                  All rolling windows use available observations.
                 </p>
                 <a href="/api/export" className="text-button">
                   <Download size={15} />

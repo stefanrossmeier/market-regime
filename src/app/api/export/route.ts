@@ -13,7 +13,6 @@ export async function GET(request: Request) {
       "timing-events",
       "timing-outcomes",
       "timing-scores",
-      "timing-selections",
       "timing-portfolios",
       "timing-trades",
     ];

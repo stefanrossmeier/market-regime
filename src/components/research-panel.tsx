@@ -80,7 +80,7 @@ export default function ResearchPanel({ research }: { research: Research }) {
               <th>Win rate</th>
               <th>Mean net edge</th>
               <th>Earlier win rate</th>
-              <th>Selection screen</th>
+              <th>Evidence check</th>
             </tr>
           </thead>
           <tbody>

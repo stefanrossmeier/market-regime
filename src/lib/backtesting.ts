@@ -1,5 +1,6 @@
 /** Retrospective evaluation ONLY. Never imported by the causal timing engine. */
 import type { Observation, ResearchEvent } from "./types";
+import { ALTERNATIVE_IDS } from "./strategies";
 import type { TimingSignals } from "./timing";
 import { valueAt } from "./silver";
 import { ageDays } from "./dates";
@@ -10,13 +11,12 @@ import {
 } from "./backtest-config";
 
 export const BACKTEST_PROTOCOL = {
-  version: "timing-comparison-v1",
+  version: "timing-comparison-v3",
   split: "2015-01-01",
   horizons: [21, 63, 126],
   primary: 63,
-  selectionDates: ["2015-01-01", "2020-01-01", "2025-01-01"],
-  minimumTrainingEvents: 6,
-  candidateRules: [
+  comparisonAlternatives: ALTERNATIVE_IDS,
+  baseRules: [
     "sma50d",
     "sma200d",
     "sma10m",
@@ -58,15 +58,6 @@ export type TimingScore = {
   meanWorstAfter: number | null;
   meanBestAfter: number | null;
 };
-export type Selection = {
-  date: string;
-  direction: "Buy" | "Sell";
-  rule: string | null;
-  n: number;
-  winRate: number | null;
-  meanEdge: number | null;
-  trainingThrough: string | null;
-};
 export type Portfolio = {
   rule: string;
   label: string;
@@ -95,7 +86,6 @@ export type TimingReport = TimingSignals & {
   outcomes: TimingOutcome[];
   scores: TimingScore[];
   portfolios: Portfolio[];
-  selections: Selection[];
   comparisonStart: string | null;
   comparisonEnd: string | null;
 };
@@ -134,7 +124,9 @@ export function timingOutcomes(
     ),
     out: TimingOutcome[] = [];
   const spx = (series.sp500 || []).filter((p) => p.availableDate <= asOf);
-  for (const event of events.filter((e) => !e.provisional && e.date >= start)) {
+  for (const event of events.filter(
+    (e) => !e.provisional && !e.initial && e.date >= start,
+  )) {
     const entry = indexAt(prices, event.date);
     if (entry >= prices.length) continue;
     const rate = valueAt(
@@ -201,87 +193,6 @@ export function timingOutcomes(
           ))
             o.counted = true;
   return out;
-}
-export function walkForward(
-  events: ResearchEvent[],
-  outcomes: TimingOutcome[],
-  asOf: string,
-) {
-  const selections: Selection[] = [],
-    chosen: ResearchEvent[] = [];
-  for (let i = 0; i < BACKTEST_PROTOCOL.selectionDates.length; i++) {
-    const date = BACKTEST_PROTOCOL.selectionDates[i],
-      end = BACKTEST_PROTOCOL.selectionDates[i + 1] || "9999-12-31";
-    if (date > asOf) continue;
-    for (const direction of ["Buy", "Sell"] as const) {
-      let best: Selection = {
-        date,
-        direction,
-        rule: null,
-        n: 0,
-        winRate: null,
-        meanEdge: null,
-        trainingThrough: null,
-      };
-      for (const rule of BACKTEST_PROTOCOL.candidateRules) {
-        // Selection outcomes must have matured AND become available strictly BEFORE the fold.
-        const train = thin(
-          outcomes.filter(
-            (o) =>
-              o.rule === rule &&
-              o.direction === direction &&
-              o.horizon === 63 &&
-              o.outcomeAvailableDate < date,
-          ),
-        );
-        const n = train.length,
-          winRate = n ? train.filter((o) => o.edge > 0).length / n : 0,
-          meanEdge = avg(train.map((o) => o.edge));
-        if (
-          n >= BACKTEST_PROTOCOL.minimumTrainingEvents &&
-          winRate > 0.5 &&
-          meanEdge! > 0 &&
-          (best.meanEdge == null || meanEdge! > best.meanEdge)
-        )
-          best = {
-            date,
-            direction,
-            rule,
-            n,
-            winRate,
-            meanEdge,
-            trainingThrough: train.at(-1)!.outcomeAvailableDate,
-          };
-      }
-      selections.push(best);
-      if (best.rule)
-        chosen.push(
-          ...events
-            .filter(
-              (e) =>
-                e.rule === best.rule &&
-                e.direction === direction &&
-                e.date >= date &&
-                e.date < end,
-            )
-            .map((e) => ({
-              ...e,
-              rule: "walk-forward",
-              label: "Backward-selected comparison",
-            })),
-        );
-    }
-  }
-  // Opposite directions from separately selected rules on the same day cancel; no arbitrary priority.
-  return {
-    selections,
-    events: chosen
-      .filter(
-        (e) =>
-          !chosen.some((o) => o.date === e.date && o.direction !== e.direction),
-      )
-      .sort((a, b) => a.date.localeCompare(b.date)),
-  };
 }
 export function simulatePortfolio(
   rule: string,
@@ -398,20 +309,17 @@ export function buildTimingReport(
       outcomes: [],
       scores: [],
       portfolios: [],
-      selections: [],
       comparisonStart: null,
       comparisonEnd: null,
     };
   const pool = events.filter((e) =>
-    (BACKTEST_PROTOCOL.candidateRules as readonly string[]).includes(e.rule),
+    (
+      [...BACKTEST_PROTOCOL.baseRules, ...ALTERNATIVE_IDS] as readonly string[]
+    ).includes(e.rule),
   );
-  const outcomes = timingOutcomes(pool, series, asOf, costs, start),
-    wf = walkForward(pool, outcomes, asOf);
-  const allEvents = [...pool, ...wf.events],
-    allOutcomes = [
-      ...outcomes,
-      ...timingOutcomes(wf.events, series, asOf, costs, start),
-    ],
+  const outcomes = timingOutcomes(pool, series, asOf, costs, start);
+  const allEvents = pool,
+    allOutcomes = outcomes,
     scores: TimingScore[] = [];
   const rules = [...new Map(allEvents.map((e) => [e.rule, e.label])).entries()];
   for (const [rule, label] of rules)
@@ -445,11 +353,10 @@ export function buildTimingReport(
         }
   const portfolios: Portfolio[] = [];
   const definitions = [
-    ...BACKTEST_PROTOCOL.candidateRules.map((rule) => [
+    ...[...BACKTEST_PROTOCOL.baseRules, ...ALTERNATIVE_IDS].map((rule) => [
       rule,
       rules.find((r) => r[0] === rule)?.[1] || rule,
     ]),
-    ["walk-forward", "Backward-selected comparison"],
     ["buy-hold", "Buy and hold SPY"],
   ];
   for (const [sample, from, to] of [
@@ -461,7 +368,6 @@ export function buildTimingReport(
     ],
   ] as const)
     for (const [rule, label] of definitions) {
-      if (rule === "walk-forward" && sample === "design") continue;
       const result = simulatePortfolio(
         rule,
         label,
@@ -484,7 +390,6 @@ export function buildTimingReport(
     outcomes: allOutcomes,
     scores,
     portfolios,
-    selections: wf.selections,
     comparisonStart: start,
     comparisonEnd: portfolios.at(-1)?.end || null,
   };

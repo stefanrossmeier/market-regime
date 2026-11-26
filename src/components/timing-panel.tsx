@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ResponsiveContainer,
@@ -12,6 +12,7 @@ import {
   ReferenceLine,
   Legend,
 } from "recharts";
+import { STRATEGIES } from "@/lib/strategies";
 import type { TimingReport } from "@/lib/backtesting";
 const pct = (n: number | null | undefined) =>
   n == null ? "—" : `${(n * 100).toFixed(1)}%`;
@@ -88,20 +89,27 @@ export default function TimingPanel({
   report: TimingReport;
   baseRates: { horizon: number; n: number; buyWinRate: number | null }[];
 }) {
-  const [rule, setRule] = useState("daily-early"),
+  const [rule, setRule] = useState("ma50-200"),
     [range, setRange] = useState("5Y"),
     [date, setDate] = useState(""),
     [horizon, setHorizon] = useState(63),
     [sample, setSample] = useState<"design" | "later">("later"),
     [watches, setWatches] = useState(false);
-  const definitions = [
-    ...report.rules.candidates.map((r) => ({ id: r.id, label: r.label })),
-    { id: "sma50d", label: "50-session price trend" },
-    { id: "sma200d", label: "200-session price trend" },
-    { id: "sma10m", label: "10-month price trend" },
-    { id: "momentum12m", label: "12-month excess momentum" },
-    { id: "walk-forward", label: "Backward-selected comparison" },
-  ];
+  const definitions = STRATEGIES;
+  const definition = definitions.find((s) => s.id === rule)!;
+  useEffect(() => {
+    const selected = new URLSearchParams(window.location.search).get(
+      "strategy",
+    );
+    if (selected && STRATEGIES.some((s) => s.id === selected))
+      setRule(selected);
+  }, []);
+  const chooseStrategy = (id: string) => {
+    setRule(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("strategy", id);
+    window.history.replaceState(window.history.state, "", url);
+  };
   const chartRows = useMemo(() => {
     const n =
       range === "All" ? report.rows.length : Number(range.slice(0, -1)) * 252;
@@ -115,6 +123,8 @@ export default function TimingPanel({
       ts: Date.parse(r.date),
       price: r.price,
       ...r.features,
+      bufferUpper: r.features.sma200 == null ? null : r.features.sma200 * 1.01,
+      bufferLower: r.features.sma200 == null ? null : r.features.sma200 * 0.99,
       rspPct:
         r.features.rsp_spy_63 == null ? null : r.features.rsp_spy_63 * 100,
       iwmPct:
@@ -125,6 +135,7 @@ export default function TimingPanel({
   const visible = report.events.filter(
     (e) =>
       e.rule === rule &&
+      !e.initial &&
       chartRows.length &&
       Date.parse(e.date) >= chartRows[0].ts &&
       Date.parse(e.date) <= chartRows.at(-1)!.ts,
@@ -168,7 +179,7 @@ export default function TimingPanel({
           <h2>Earlier warnings. Explicit recovery signals.</h2>
           <p>
             Fixed experimental combinations, measured against cash and
-            buy-and-hold. Three of five completed sessions must qualify.
+            buy-and-hold. Each strategy follows its own decision clock.
           </p>
         </div>
         <Link className="text-button" href="/backtesting">
@@ -186,16 +197,22 @@ export default function TimingPanel({
       </div>
       <div className="timing-controls">
         <label>
-          Signal combination
+          Strategy
           <select
             value={rule}
-            onChange={(e) => setRule(e.target.value)}
+            onChange={(e) => chooseStrategy(e.target.value)}
             aria-label="Daily signal combination"
           >
-            {definitions.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
+            {[...new Set(definitions.map((s) => s.group))].map((group) => (
+              <optgroup key={group} label={group}>
+                {definitions
+                  .filter((s) => s.group === group)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
         </label>
@@ -219,6 +236,14 @@ export default function TimingPanel({
             </button>
           ))}
         </div>
+      </div>
+      <div className="strategy-description">
+        <h3>{definition.label}</h3>
+        <p>{definition.summary}</p>
+        <p className="secondary-text">{definition.risk}</p>
+        <Link href={`/strategies#${rule}`}>
+          Read the strategy rules and trade-offs
+        </Link>
       </div>
       <p className="timing-caption">
         {lastEvent ? (
@@ -275,14 +300,18 @@ export default function TimingPanel({
               dot={false}
               isAnimationActive={false}
             />
-            <Line
-              dataKey="sma20"
-              name="SMA20"
-              stroke="#9aaeb8"
-              strokeWidth={1}
-              dot={false}
-              isAnimationActive={false}
-            />
+            {definition.overlays.map((key, i) => (
+              <Line
+                key={key}
+                dataKey={key}
+                name={key.replace("sma", "SMA").replaceAll("_", " ")}
+                stroke={["#d18b32", "#647ac4"][i % 2]}
+                strokeWidth={1.5}
+                dot={false}
+                isAnimationActive={false}
+                connectNulls={false}
+              />
+            ))}
             {visible.map((e) => (
               <ReferenceLine
                 key={e.rule + e.date + e.direction}
@@ -498,9 +527,7 @@ export default function TimingPanel({
                 <td>
                   <button
                     className="text-button"
-                    onClick={() =>
-                      setRule(p.rule === "buy-hold" ? rule : p.rule)
-                    }
+                    onClick={() => chooseStrategy(p.rule)}
                   >
                     {p.label}
                   </button>
@@ -576,6 +603,12 @@ export default function TimingPanel({
           ))}
         </div>
       </div>
+      {rule === "buy-hold" && (
+        <p className="timing-caption">
+          Buy-and-hold has no timing signals. Compare its complete portfolio
+          with the selected timing strategies above.
+        </p>
+      )}
       <div className="table-scroll">
         <table>
           <thead>
@@ -663,39 +696,6 @@ export default function TimingPanel({
                   </tr>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      </details>
-      <details className="timing-details">
-        <summary>Backward-only selection audit</summary>
-        <p>
-          At each boundary, choose each direction using only previously matured
-          3M outcomes: at least six nonoverlapping events, over 50% wins and
-          positive mean edge. No eligible Sell means no exit from this
-          comparison. It may therefore equal buy-and-hold.
-        </p>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Selected on</th>
-                <th>Direction</th>
-                <th>Rule</th>
-                <th>Training n</th>
-                <th>Last training outcome available</th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.selections.map((s) => (
-                <tr key={s.date + s.direction}>
-                  <td>{s.date}</td>
-                  <td>{s.direction}</td>
-                  <td>{s.rule || "None eligible"}</td>
-                  <td>{s.n}</td>
-                  <td>{s.trainingThrough || "—"}</td>
-                </tr>
-              ))}
             </tbody>
           </table>
         </div>

@@ -1810,3 +1810,39 @@ footer {
     padding: 18px;
   }
 }
+
+.strategy-description {
+  background: #f5f9fb;
+  border: 1px solid #dce6ec;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin: 12px 0;
+}
+.strategy-description h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.strategy-description p {
+  margin: 8px 0;
+  font-size: 15px;
+}
+.strategy-description a {
+  color: #21796d;
+  text-decoration: underline;
+  font-size: 14px;
+}
+.strategy-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 20px;
+  background: white;
+  border-radius: 10px;
+}
+.strategy-guide h3 {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+.strategy-guide section {
+  scroll-margin-top: 30px;
+}

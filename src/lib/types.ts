@@ -114,6 +114,7 @@ export type ResearchSignal = {
   adaptation: string;
 };
 export type ResearchEvent = {
+  initial?: boolean;
   date: string;
   observationDate: string;
   rule: string;
