@@ -158,6 +158,7 @@ export type Dashboard = {
   transitions: Transition[];
   events: SignalEvent[];
   research: Research;
+  timing?: import("./backtesting").TimingReport;
   coverage: Coverage[];
   registry: SeriesDef[];
   warnings: string[];

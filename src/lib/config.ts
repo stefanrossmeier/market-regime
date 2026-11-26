@@ -109,7 +109,7 @@ export const REGISTRY: SeriesDef[] = [
   },
   {
     id: "spx_total_return",
-    label: "SPY adjusted · evaluation benchmark",
+    label: "SPY adjusted · participation & benchmark",
     symbol: "SPY",
     provider: "yahoo",
     unit: "index",
@@ -119,6 +119,39 @@ export const REGISTRY: SeriesDef[] = [
     adjusted: true,
   },
 ];
+// Optional extensions never shorten the original core history.
+const extension = (
+  id: string,
+  label: string,
+  symbol: string,
+  provider: "yahoo" | "fred",
+  adjusted = false,
+): SeriesDef => ({
+  id,
+  label,
+  symbol,
+  provider,
+  adjusted,
+  unit: provider === "fred" && id !== "vix3m" ? "percent" : "index",
+  core: false,
+  maxAge: provider === "fred" ? 14 : 10,
+  availability: provider === "fred" ? "two-business-days" : "next-day",
+});
+REGISTRY.push(
+  extension("rsp", "Equal-weight S&P 500 · RSP", "RSP", "yahoo", true),
+  extension("iwm", "Small caps · IWM", "IWM", "yahoo", true),
+  extension("xly", "Consumer discretionary · XLY", "XLY", "yahoo", true),
+  extension("xlp", "Consumer staples · XLP", "XLP", "yahoo", true),
+  extension("xli", "Industrials · XLI", "XLI", "yahoo", true),
+  extension("xlu", "Utilities · XLU", "XLU", "yahoo", true),
+  extension(
+    "vix3m",
+    "Three-month implied volatility · Cboe / FRED",
+    "VXVCLS",
+    "fred",
+  ),
+  extension("yield_3m", "US Treasury · 3M", "DGS3MO", "fred"),
+);
 export const RULES = {
   version: "rules-v1",
   buyThreshold: 35,

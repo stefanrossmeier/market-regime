@@ -193,6 +193,10 @@ export function calculateFeatures(
         row.values.yield_10y?.value,
         row.values.yield_2y?.value,
       ),
+      term_spread_10y3m: minus(
+        row.values.yield_10y?.value,
+        row.values.yield_3m?.value,
+      ),
       spread_ff_2y: minus(
         row.values.fed_funds?.value,
         row.values.yield_2y?.value,

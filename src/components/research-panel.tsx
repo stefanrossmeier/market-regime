@@ -49,7 +49,8 @@ export default function ResearchPanel({ research }: { research: Research }) {
         <div>
           <h3>Later-period economic scorecard</h3>
           <p>
-            2015 onward · nonoverlapping matured events · 10bp round-trip cost
+            2015 onward · nonoverlapping matured events ·{" "}
+            {(research.roundTripCost * 10000).toFixed(1)}bp round-trip allowance
           </p>
         </div>
         <div className="range-control" aria-label="Outcome horizon">

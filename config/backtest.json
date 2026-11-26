@@ -1,0 +1,7 @@
+{
+  "commissionBps": 5,
+  "slippageBps": 0,
+  "fixedFeePerOrder": 0,
+  "initialCapital": 10000,
+  "currency": "USD"
+}

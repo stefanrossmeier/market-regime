@@ -26,6 +26,7 @@ import {
   ReferenceArea,
   ReferenceLine,
 } from "recharts";
+import TimingPanel from "./timing-panel";
 import ResearchPanel from "./research-panel";
 import type { Dashboard, FeatureRow, State, UpdateStatus } from "@/lib/types";
 const colors: Record<State, string> = {
@@ -294,6 +295,8 @@ export default function Observatory() {
           </a>
           <nav>
             <a href="#overview">Overview</a>
+            <a href="#timing">Daily signals</a>
+            <a href="/backtesting">Backtesting</a>
             <a href="#evidence">Evidence</a>
             <a href="#data">Data sources</a>
             <a href="#methodology">Methodology</a>
@@ -306,7 +309,7 @@ export default function Observatory() {
       </header>
       <main id="overview">
         <div className="eyebrow">
-          US EQUITIES <span>/</span> MONTHLY MARKET CONDITIONS
+          US EQUITIES <span>/</span> DAILY SIGNALS & MONTHLY CONDITIONS
         </div>
         <div className="page-heading">
           <div>
@@ -337,8 +340,8 @@ export default function Observatory() {
           </span>
           <span>
             Backward-looking rules <span className="separator">·</span> No
-            fitted models <span className="separator">·</span> Monthly
-            confirmation
+            fitted models <span className="separator">·</span> Daily signals &
+            monthly context
           </span>
         </div>
         {running && (
@@ -463,6 +466,12 @@ export default function Observatory() {
                   ))}
                 </div>
               </div>
+            )}
+            {data.timing && (
+              <TimingPanel
+                report={data.timing}
+                baseRates={data.research.baseRates}
+              />
             )}
             <section className="panel market-panel">
               <div className="panel-heading">
@@ -1204,7 +1213,21 @@ export default function Observatory() {
                           <b>{s.label}</b>
                           <small>
                             {s.provider.toUpperCase()} ·{" "}
-                            {s.core ? "core evidence" : "context only"}
+                            {s.core
+                              ? "monthly core evidence"
+                              : [
+                                    "rsp",
+                                    "iwm",
+                                    "xly",
+                                    "xlp",
+                                    "xli",
+                                    "xlu",
+                                    "vix3m",
+                                    "yield_3m",
+                                    "spx_total_return",
+                                  ].includes(s.id)
+                                ? "daily timing evidence"
+                                : "context only"}
                           </small>
                         </td>
                         <td className="numeric">

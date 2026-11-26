@@ -10,6 +10,9 @@ import {
 import { currentDate, validDate } from "./dates";
 import { parseBoeGold, linkGoldHistory } from "./history";
 import { detectEvents } from "./events";
+import { dailyTiming, TIMING_RULES } from "./timing";
+import { buildTimingReport, BACKTEST_PROTOCOL } from "./backtesting";
+import { readBacktestCosts, eventRoundTrip } from "./backtest-config";
 import { establishedSignals } from "./research";
 import { evaluateEvents, benchmarkBaseRates, EVALUATION } from "./evaluation";
 import {
@@ -429,6 +432,15 @@ export async function updatePipeline(options: PipelineOptions = {}) {
     ].sort(
       (a, b) => a.date.localeCompare(b.date) || a.rule.localeCompare(b.rule),
     );
+    const costs = await readBacktestCosts();
+    const dailySignals = dailyTiming(observations, asOf, panels.commonStart);
+    const timing = buildTimingReport(
+      dailySignals,
+      [...established.events, ...dailySignals.events],
+      observations,
+      asOf,
+      costs,
+    );
     const research = {
       ...established,
       events: measuredEvents,
@@ -437,18 +449,20 @@ export async function updatePipeline(options: PipelineOptions = {}) {
         observations.spx_total_return || [],
         observations.fed_funds,
         asOf,
+        eventRoundTrip(costs),
       ),
       benchmark: "SPY adjusted close vs known-at-signal DFF cash proxy",
       primaryHorizon: EVALUATION.primary,
       split: EVALUATION.split,
-      roundTripCost: EVALUATION.roundTripCost,
+      roundTripCost: eventRoundTrip(costs),
       definition:
-        "Correct = direction beats the alternative over the chosen horizon after 10bp round-trip cost. Later-period selection: >50% wins, at least 10 nonoverlapping matured events, positive mean net edge.",
+        "Correct = direction beats the alternative over the chosen horizon after the configured round-trip allowance. Later-period selection: >50% wins, at least 10 nonoverlapping matured events, positive mean net edge.",
       baseRates: benchmarkBaseRates(
         observations.spx_total_return || [],
         observations.fed_funds,
         asOf,
         panels.commonStart,
+        eventRoundTrip(costs),
       ),
     };
     const dashboard: Dashboard = {
@@ -464,6 +478,7 @@ export async function updatePipeline(options: PipelineOptions = {}) {
       transitions,
       events: evidenceDetections,
       research,
+      timing,
       coverage,
       registry,
       warnings: manifest.warnings,
@@ -474,18 +489,59 @@ export async function updatePipeline(options: PipelineOptions = {}) {
           historicalMeta,
           seedMeta,
           EVALUATION,
+          TIMING_RULES,
+          BACKTEST_PROTOCOL,
+          costs,
         }),
       ),
     };
     await fs.mkdir(gold, { recursive: true });
     await atomicJson(path.join(gold, "rules.json"), {
       RULES,
+      TIMING_RULES,
+      BACKTEST_PROTOCOL,
+      costs,
       registry,
       seed: seedMeta,
       historicalInputs: historicalMeta,
       configHash: dashboard.configHash,
     });
     await atomicJson(path.join(gold, "dashboard.json"), dashboard);
+    await atomicJson(path.join(gold, "timing-backtest.json"), timing);
+    await writeCsv(
+      path.join(gold, "daily-features.csv"),
+      timing.rows.map((r) => ({
+        date: r.date,
+        observationDate: r.observationDate,
+        price: r.price,
+        ...r.features,
+        ...Object.fromEntries(
+          Object.entries(r.inputDates).map(([k, v]) => [k + "_source_date", v]),
+        ),
+        ...Object.fromEntries(
+          Object.entries(r.stress).map(([k, v]) => ["stress_" + k, v]),
+        ),
+        ...Object.fromEntries(
+          Object.entries(r.recovery).map(([k, v]) => ["recovery_" + k, v]),
+        ),
+        available: r.available,
+        watch: r.watch,
+      })),
+    );
+    await writeCsv(path.join(gold, "timing-events.csv"), timing.events);
+    await writeCsv(path.join(gold, "timing-outcomes.csv"), timing.outcomes);
+    await writeCsv(path.join(gold, "timing-scores.csv"), timing.scores);
+    await writeCsv(path.join(gold, "timing-selections.csv"), timing.selections);
+    await writeCsv(
+      path.join(gold, "timing-portfolios.csv"),
+      timing.portfolios.map(({ curve, trades, ...rest }) => rest),
+    );
+    await writeCsv(
+      path.join(gold, "timing-trades.csv"),
+      timing.portfolios.flatMap((p) =>
+        p.trades.map((t) => ({ rule: p.rule, sample: p.sample, ...t })),
+      ),
+    );
     await writeCsv(path.join(gold, "research-events.csv"), research.events);
     await writeCsv(
       path.join(gold, "signal-evaluation.csv"),

@@ -1632,3 +1632,181 @@ footer {
 .scorecard-download {
   margin-top: 18px;
 }
+
+.timing-panel {
+  scroll-margin-top: 90px;
+}
+.timing-notice {
+  background: #edf4f6;
+  border-left: 3px solid #3f7c8a;
+  padding: 14px 18px;
+  margin: 18px 0;
+  color: #365768;
+  font-size: 15px;
+}
+.timing-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0;
+}
+.timing-controls label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.timing-controls select,
+.timing-controls input[type="date"] {
+  border: 1px solid #d6e1e7;
+  border-radius: 6px;
+  background: white;
+  color: #254d60;
+  padding: 10px;
+  max-width: 100%;
+}
+.timing-caption {
+  font-size: 14px;
+  color: #627786;
+  line-height: 1.65;
+  margin: 15px 0;
+}
+.timing-caption a {
+  text-decoration: underline;
+  color: #21796d;
+}
+.timing-price {
+  margin: 18px 0;
+}
+.timing-families {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+.timing-families article {
+  border: 1px solid #dce6ec;
+  border-radius: 10px;
+  padding: 17px;
+  background: #f9fbfc;
+}
+.timing-families h3,
+.timing-feature-chart h3 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+.timing-families p {
+  font-size: 14px;
+  color: #607785;
+}
+.timing-families strong {
+  font-size: 27px;
+  font-weight: 600;
+  color: #244d61;
+}
+.timing-families dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px;
+  font-size: 14px;
+}
+.timing-families dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.timing-details {
+  border-top: 1px solid #e2e9ef;
+  margin: 22px 0;
+  padding-top: 15px;
+  font-size: 15px;
+}
+.timing-details summary {
+  cursor: pointer;
+  color: #245f74;
+}
+.timing-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 22px;
+}
+.timing-feature-chart {
+  min-width: 0;
+}
+.timing-panel .recharts-text {
+  font-size: 12px;
+}
+.timing-panel .recharts-default-legend {
+  font-size: 14px;
+}
+.timing-selected {
+  background: #edf6f4;
+}
+.timing-wealth {
+  margin-top: 24px;
+}
+.timing-wealth h3 {
+  font-size: 16px;
+}
+.timing-downloads {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  margin: 20px 0;
+}
+.backtesting-page {
+  max-width: 1080px;
+  margin: 45px auto;
+  padding: 0 24px 60px;
+}
+.backtesting-page .panel {
+  margin: 24px 0;
+  padding: 28px;
+}
+.backtesting-page h1 {
+  font-size: 36px;
+  letter-spacing: -1px;
+}
+.backtesting-page h2 {
+  font-size: 23px;
+  margin-top: 28px;
+}
+.backtesting-page p,
+.backtesting-page li {
+  line-height: 1.75;
+}
+.backtesting-page a {
+  color: #21796d;
+  text-decoration: underline;
+}
+.backtesting-page pre {
+  overflow: auto;
+  background: #f0f5f7;
+  padding: 18px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+@media (max-width: 1100px) {
+  .timing-families {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .timing-families,
+  .timing-feature-grid {
+    grid-template-columns: 1fr;
+  }
+  .timing-controls label {
+    flex-wrap: wrap;
+  }
+  .timing-controls select {
+    width: 100%;
+    font-size: 14px;
+  }
+  .backtesting-page .panel {
+    padding: 18px;
+  }
+}

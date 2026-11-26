@@ -24,6 +24,7 @@ export function evaluateEvents(
   benchmark: Observation[],
   cash: Observation[],
   asOf: string,
+  roundTripCost: number = EVALUATION.roundTripCost,
 ): EvaluationRow[] {
   const prices = benchmark.filter((x) => x.availableDate <= asOf),
     results: EvaluationRow[] = [];
@@ -62,7 +63,7 @@ export function evaluateEvents(
             const edge =
               (direction === "Buy"
                 ? marketReturn - cashReturn
-                : cashReturn - marketReturn) - EVALUATION.roundTripCost;
+                : cashReturn - marketReturn) - roundTripCost;
             n++;
             wins += Number(edge > 0);
             total += edge;
@@ -95,6 +96,7 @@ export function benchmarkBaseRates(
   cash: Observation[],
   asOf: string,
   commonStart: string,
+  roundTripCost: number = EVALUATION.roundTripCost,
 ) {
   const prices = benchmark.filter((p) => p.availableDate <= asOf);
   return EVALUATION.horizons.map((horizon) => {
@@ -116,7 +118,7 @@ export function benchmarkBaseRates(
             (ageDays(prices[i].date, prices[i + horizon].date) / 365) -
           1;
       n++;
-      wins += Number(market - cashReturn - EVALUATION.roundTripCost > 0);
+      wins += Number(market - cashReturn - roundTripCost > 0);
     }
     return { horizon, n, buyWinRate: n ? wins / n : null };
   });

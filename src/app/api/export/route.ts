@@ -8,8 +8,18 @@ export async function GET(request: Request) {
   try {
     const snapshot = await readDashboard();
     const kind = new URL(request.url).searchParams.get("kind") || "features";
-    const name =
-      kind === "evaluation"
+    const timingFiles = [
+      "daily-features",
+      "timing-events",
+      "timing-outcomes",
+      "timing-scores",
+      "timing-selections",
+      "timing-portfolios",
+      "timing-trades",
+    ];
+    const name = timingFiles.includes(kind)
+      ? kind + ".csv"
+      : kind === "evaluation"
         ? "signal-evaluation.csv"
         : kind === "events"
           ? "research-events.csv"
