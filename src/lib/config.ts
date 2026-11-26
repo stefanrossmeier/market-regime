@@ -151,6 +151,22 @@ REGISTRY.push(
     "fred",
   ),
   extension("yield_3m", "US Treasury · 3M", "DGS3MO", "fred"),
+  extension(
+    "ief",
+    "Intermediate Treasuries · IEF adjusted",
+    "IEF",
+    "yahoo",
+    true,
+  ),
+  extension("tlt", "Long Treasuries · TLT adjusted", "TLT", "yahoo", true),
+  extension(
+    "uup",
+    "Dollar futures basket · UUP adjusted",
+    "UUP",
+    "yahoo",
+    true,
+  ),
+  extension("real_10y", "US real Treasury yield · 10Y", "DFII10", "fred"),
 );
 export const RULES = {
   version: "rules-v1",

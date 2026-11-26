@@ -179,6 +179,7 @@ export function dailyTiming(
       curve_10y3m_pp: difference(h("yield_10y"), h("yield_3m")),
       yield_10y: h("yield_10y"),
       yield_3m: h("yield_3m"),
+      sma10: sma(10),
       sma20: sma(20),
       sma50: sma(50),
       sma200: sma(200),

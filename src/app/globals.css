@@ -1846,3 +1846,17 @@ footer {
 .strategy-guide section {
   scroll-margin-top: 30px;
 }
+
+.turn-research {
+  border-top: 2px solid #dfe8ee;
+  border-bottom: 2px solid #dfe8ee;
+  margin: 30px 0;
+  padding: 28px 0;
+  scroll-margin-top: 90px;
+}
+.turn-research .timing-controls {
+  justify-content: flex-start;
+}
+.turn-research .timing-controls label {
+  flex-wrap: wrap;
+}

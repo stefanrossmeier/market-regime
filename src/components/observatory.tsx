@@ -297,6 +297,7 @@ export default function Observatory() {
             <a href="#overview">Overview</a>
             <a href="#timing">Daily signals</a>
             <a href="/strategies">Strategies</a>
+            <a href="/turning-points">Turning points</a>
             <a href="/backtesting">Backtesting</a>
             <a href="#evidence">Evidence</a>
             <a href="#data">Data sources</a>
@@ -471,6 +472,7 @@ export default function Observatory() {
             {data.timing && (
               <TimingPanel
                 report={data.timing}
+                turns={data.turns}
                 baseRates={data.research.baseRates}
               />
             )}
@@ -1226,6 +1228,10 @@ export default function Observatory() {
                                     "vix3m",
                                     "yield_3m",
                                     "spx_total_return",
+                                    "ief",
+                                    "tlt",
+                                    "uup",
+                                    "real_10y",
                                   ].includes(s.id)
                                 ? "daily timing evidence"
                                 : "context only"}

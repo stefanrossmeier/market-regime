@@ -10,6 +10,11 @@ export async function GET(request: Request) {
     const kind = new URL(request.url).searchParams.get("kind") || "features";
     const timingFiles = [
       "daily-features",
+      "turn-targets",
+      "turn-scores",
+      "turn-orders",
+      "turn-contrasts",
+      "cross-asset-features",
       "timing-events",
       "timing-outcomes",
       "timing-scores",

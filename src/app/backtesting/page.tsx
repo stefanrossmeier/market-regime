@@ -41,6 +41,14 @@ export default async function BacktestingPage() {
       <section className="panel">
         <h2>What is tested</h2>
         <p>
+          The separate{" "}
+          <Link href="/turning-points">turning-point experiment</Link> compares
+          fixed compound rules with retrospective target regions. Target
+          definitions are diagnostic annotations; trading rules never read them.
+          It reports actual orders near regions, missed regions and trades
+          elsewhere alongside economic results.
+        </p>
+        <p>
           The selector also includes the daily 50/200 SMA crossover, a buffered
           SMA200 trend and close-based 20/10 and 55/20 breakout comparisons.
           These were added as fixed exploratory alternatives after the earlier

@@ -10,6 +10,11 @@ import {
 import { currentDate, validDate } from "./dates";
 import { parseBoeGold, linkGoldHistory } from "./history";
 import { detectEvents } from "./events";
+import { combinationSignals } from "./combinations";
+import { COMBINATIONS, COMBINATION_RULES } from "./combination-config";
+import { buildTurnResearch } from "./turn-evaluation";
+import { TARGET_PROTOCOL } from "./turn-targets";
+import { STRATEGIES } from "./strategies";
 import { priceStrategies } from "./price-strategies";
 import { ALTERNATIVE_RULES } from "./strategies";
 import { dailyTiming, TIMING_RULES } from "./timing";
@@ -436,16 +441,28 @@ export async function updatePipeline(options: PipelineOptions = {}) {
     );
     const costs = await readBacktestCosts();
     const dailySignals = dailyTiming(observations, asOf, panels.commonStart);
+    const compound = combinationSignals(observations, asOf, panels.commonStart);
     const timing = buildTimingReport(
       dailySignals,
       [
         ...established.events,
         ...dailySignals.events,
+        ...compound.events,
         ...priceStrategies(observations.sp500, asOf, panels.commonStart),
       ],
       observations,
       asOf,
       costs,
+      compound.firstAvailable,
+    );
+    const turns = buildTurnResearch(
+      compound,
+      timing.events,
+      observations,
+      asOf,
+      costs,
+      STRATEGIES.filter((s) => s.id !== "buy-hold"),
+      timing.comparisonStart,
     );
     const research = {
       ...established,
@@ -485,6 +502,7 @@ export async function updatePipeline(options: PipelineOptions = {}) {
       events: evidenceDetections,
       research,
       timing,
+      turns,
       coverage,
       registry,
       warnings: manifest.warnings,
@@ -498,6 +516,9 @@ export async function updatePipeline(options: PipelineOptions = {}) {
           TIMING_RULES,
           ALTERNATIVE_RULES,
           BACKTEST_PROTOCOL,
+          COMBINATION_RULES,
+          COMBINATIONS,
+          TARGET_PROTOCOL,
           costs,
         }),
       ),
@@ -506,6 +527,9 @@ export async function updatePipeline(options: PipelineOptions = {}) {
     await atomicJson(path.join(gold, "rules.json"), {
       RULES,
       ALTERNATIVE_RULES,
+      COMBINATION_RULES,
+      COMBINATIONS,
+      TARGET_PROTOCOL,
       TIMING_RULES,
       BACKTEST_PROTOCOL,
       costs,
@@ -516,6 +540,60 @@ export async function updatePipeline(options: PipelineOptions = {}) {
     });
     await atomicJson(path.join(gold, "dashboard.json"), dashboard);
     await atomicJson(path.join(gold, "timing-backtest.json"), timing);
+    await atomicJson(path.join(gold, "turning-points.json"), turns);
+    await atomicJson(
+      path.join(gold, "cross-asset-features.json"),
+      compound.rows,
+    );
+    await writeCsv(
+      path.join(gold, "turn-targets.csv"),
+      turns.targets.flatMap((set) =>
+        set.targets.map((t) => ({ reversal: set.reversal, ...t })),
+      ),
+    );
+    await writeCsv(
+      path.join(gold, "turn-scores.csv"),
+      turns.assessments.flatMap((a) =>
+        a.scores.map((s) => ({
+          reversal: a.reversal,
+          buyDistance: a.buyDistance,
+          ...s,
+        })),
+      ),
+    );
+    await writeCsv(
+      path.join(gold, "turn-contrasts.csv"),
+      turns.assessments.flatMap((a) =>
+        (a.contrasts || []).map((c) => ({
+          reversal: a.reversal,
+          buyDistance: a.buyDistance,
+          ...c,
+        })),
+      ),
+    );
+    await writeCsv(
+      path.join(gold, "turn-orders.csv"),
+      turns.assessments.flatMap((a) =>
+        a.orders.map((o) => ({
+          reversal: a.reversal,
+          buyDistance: a.buyDistance,
+          ...o,
+        })),
+      ),
+    );
+    await writeCsv(
+      path.join(gold, "cross-asset-features.csv"),
+      compound.rows.map((r) => ({
+        date: r.date,
+        observationDate: r.observationDate,
+        price: r.price,
+        available: r.available,
+        ...r.features,
+        ...Object.fromEntries(
+          Object.entries(r.inputDates).map(([k, v]) => [k + "_source_date", v]),
+        ),
+      })),
+    );
     await writeCsv(
       path.join(gold, "daily-features.csv"),
       timing.rows.map((r) => ({

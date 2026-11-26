@@ -1,6 +1,7 @@
+import { COMBINATIONS } from "./combination-config";
 /** Fixed comparison catalogue. Descriptions are shared by the selector and guide. */
 export const STRATEGY_VERSION = "strategy-alternatives-v1";
-export const STRATEGIES = [
+const STANDARD_STRATEGIES = [
   {
     id: "ma50-200",
     label: "MA crossover · daily 50 / 200",
@@ -166,3 +167,17 @@ export const ALTERNATIVE_RULES = {
   slowEntry: 55,
   slowExit: 20,
 } as const;
+
+export const STRATEGIES = [
+  ...STANDARD_STRATEGIES,
+  ...COMBINATIONS.map((r) => ({
+    id: r.id,
+    label: r.label,
+    group: "Turning-point experiments",
+    summary: `Declining SMA${r.exit} with ${r.mode} evidence; recovery above rising SMA5. Require ${r.persistence} consecutive qualifying session${r.persistence === 1 ? "" : "s"}.`,
+    rules: `Sell: price below SMA${r.exit} and that average below its value five sessions earlier, plus ${r.mode === "gold" ? "gold above its own SMA50 and gold/SPY relative return over 20 sessions positive" : r.mode === "stress" ? "HY OAS widening at least 0.25 percentage points over 20 sessions or matched VIX/VIX3M above 1" : r.mode === "crossasset" ? "gold strength with credit/options stress, or positive IEF 20-session return with VIX/VIX3M above 1, or TLT 20-session return at most −2% with real yields up at least 0.20 percentage points, or UUP up at least 1% with credit/options stress" : "at least two defensive blocks (gold, credit/options, rates, dollar); one suffices if price is below SMA200 and SMA50 is below SMA200"}. Buy: price above SMA5 and SMA5 above its value two sessions earlier, plus ${r.mode === "gold" ? "gold/SPY 20-session relative return at most zero" : "HY OAS five-session change at most zero, or VIX five-session return negative, or RSP/SPY five-session relative return positive"}${r.mode === "ensemble" ? "; no more than one defensive block may remain" : ""}. Require ${r.persistence} consecutive qualifying sessions for either direction. A qualifying Buy takes precedence. Missing required inputs reset persistence. Hold the previous position otherwise. Inputs use recorded availability dates; retrospective target regions never enter the rule.`,
+    risk: "A fixed experimental combination can miss turns or exit during ordinary volatility. Inspect target coverage, unmatched orders and chronological periods as well as returns.",
+    overlays: [`sma${r.exit}`, "sma50", "sma200"],
+    source: "/turning-points",
+  })),
+];

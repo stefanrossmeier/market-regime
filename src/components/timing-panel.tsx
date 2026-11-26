@@ -10,9 +10,12 @@ import {
   CartesianGrid,
   Tooltip,
   ReferenceLine,
+  ReferenceArea,
   Legend,
 } from "recharts";
 import { STRATEGIES } from "@/lib/strategies";
+import TurningResearch from "./turning-research";
+import type { TurnResearch } from "@/lib/turn-evaluation";
 import type { TimingReport } from "@/lib/backtesting";
 const pct = (n: number | null | undefined) =>
   n == null ? "—" : `${(n * 100).toFixed(1)}%`;
@@ -85,8 +88,10 @@ function FeatureChart({
 export default function TimingPanel({
   report,
   baseRates,
+  turns,
 }: {
   report: TimingReport;
+  turns?: TurnResearch;
   baseRates: { horizon: number; n: number; buyWinRate: number | null }[];
 }) {
   const [rule, setRule] = useState("ma50-200"),
@@ -94,7 +99,10 @@ export default function TimingPanel({
     [date, setDate] = useState(""),
     [horizon, setHorizon] = useState(63),
     [sample, setSample] = useState<"design" | "later">("later"),
-    [watches, setWatches] = useState(false);
+    [watches, setWatches] = useState(false),
+    [showTargets, setShowTargets] = useState(true),
+    [reversal, setReversal] = useState(0.15),
+    [buyDistance, setBuyDistance] = useState(0.08);
   const definitions = STRATEGIES;
   const definition = definitions.find((s) => s.id === rule)!;
   useEffect(() => {
@@ -131,7 +139,9 @@ export default function TimingPanel({
         r.features.iwm_spy_63 == null ? null : r.features.iwm_spy_63 * 100,
     }));
   }, [range, report]);
-  const row = report.rows.find((r) => r.date === date) || report.rows.at(-1);
+  const row = date
+    ? report.rows.filter((r) => r.date <= date).at(-1)
+    : report.rows.at(-1);
   const visible = report.events.filter(
     (e) =>
       e.rule === rule &&
@@ -141,6 +151,14 @@ export default function TimingPanel({
       Date.parse(e.date) <= chartRows.at(-1)!.ts,
   );
   const lastEvent = visible.at(-1);
+  const targetSet = turns?.targets.find((s) => s.reversal === reversal);
+  const targetRegions = (targetSet?.targets || []).filter(
+    (t) =>
+      t.scorable &&
+      chartRows.length &&
+      Date.parse(t.regionEnd) >= chartRows[0].ts &&
+      Date.parse(t.regionStart) <= chartRows.at(-1)!.ts,
+  );
   const scores = report.scores.filter(
     (s) => s.horizon === horizon && s.sample === sample,
   );
@@ -305,13 +323,24 @@ export default function TimingPanel({
                 key={key}
                 dataKey={key}
                 name={key.replace("sma", "SMA").replaceAll("_", " ")}
-                stroke={["#d18b32", "#647ac4"][i % 2]}
+                stroke={["#d18b32", "#647ac4", "#5b9586"][i % 3]}
                 strokeWidth={1.5}
                 dot={false}
                 isAnimationActive={false}
                 connectNulls={false}
               />
             ))}
+            {showTargets &&
+              targetRegions.map((t) => (
+                <ReferenceArea
+                  key={t.id}
+                  x1={Math.max(Date.parse(t.regionStart), chartRows[0].ts)}
+                  x2={Math.min(Date.parse(t.regionEnd), chartRows.at(-1)!.ts)}
+                  fill="#8996a3"
+                  fillOpacity={0.13}
+                  strokeOpacity={0}
+                />
+              ))}
             {visible.map((e) => (
               <ReferenceLine
                 key={e.rule + e.date + e.direction}
@@ -341,6 +370,29 @@ export default function TimingPanel({
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      {turns && (
+        <div className="timing-controls">
+          <label>
+            <input
+              type="checkbox"
+              checked={showTargets}
+              onChange={(e) => setShowTargets(e.target.checked)}
+            />{" "}
+            Show retrospective target regions
+          </label>
+          <a className="text-button" href="#turn-research">
+            Inspect region coverage and orders elsewhere
+          </a>
+        </div>
+      )}
+      {turns && (
+        <p className="timing-caption">
+          Gray bands mark retrospective {pct(reversal)} reversal regions, not
+          trading inputs. Colored lines are signal detection dates; the region
+          audit measures actual execution dates. Baseline price history remains
+          available before the cross-asset comparison starts.
+        </p>
+      )}
       <div className="timing-controls">
         <label>
           <input
@@ -350,22 +402,36 @@ export default function TimingPanel({
           />{" "}
           Show early deterioration watches in amber
         </label>
-        <label>
-          Inspect evidence as known on
-          <input
-            type="date"
-            aria-label="Inspect daily evidence date"
-            value={row.date}
-            min={report.rows[0].date}
-            max={report.rows.at(-1)!.date}
-            onChange={(e) => {
-              const closest = report.rows
-                .filter((r) => r.date <= e.target.value)
-                .at(-1);
-              if (closest) setDate(closest.date);
-            }}
-          />
-        </label>
+        <form
+          className="controls"
+          key={row.date}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const requested = String(
+              new FormData(e.currentTarget).get("evidenceDate") || "",
+            );
+            const closest = report.rows
+              .filter((r) => r.date <= requested)
+              .at(-1);
+            if (closest) setDate(closest.date);
+          }}
+        >
+          <label>
+            Inspect evidence as known on
+            <input
+              type="date"
+              name="evidenceDate"
+              aria-label="Inspect daily evidence date"
+              defaultValue={row.date}
+              min={report.rows[0].date}
+              max={report.rows.at(-1)!.date}
+              required
+            />
+          </label>
+          <button type="submit" className="text-button">
+            Inspect date
+          </button>
+        </form>
       </div>
       <p className="timing-caption">
         Evidence on {row.date}, SPX observation {row.observationDate}. Options
@@ -477,6 +543,21 @@ export default function TimingPanel({
           />
         </div>
       </details>
+      {turns && chartRows.length > 0 && (
+        <TurningResearch
+          report={turns}
+          selectedDate={row.date}
+          onInspect={setDate}
+          rule={rule}
+          reversal={reversal}
+          buyDistance={buyDistance}
+          onReversal={setReversal}
+          onBuyDistance={setBuyDistance}
+          onChoose={chooseStrategy}
+          from={day(chartRows[0].ts)}
+          to={day(chartRows.at(-1)!.ts)}
+        />
+      )}
       <div className="scorecard-heading">
         <div>
           <h3>What would these signals have done?</h3>
@@ -547,6 +628,10 @@ export default function TimingPanel({
       {selectedPortfolio && (
         <div className="timing-wealth">
           <h3>Growth of 100 · selected strategy and buy-and-hold</h3>
+          <p className="timing-caption">
+            The wealth curve is sampled every five sessions; statistics use all
+            daily closes.
+          </p>
           <ResponsiveContainer width="100%" height={230}>
             <ComposedChart data={wealth}>
               <CartesianGrid stroke="#e5ebf0" vertical={false} />

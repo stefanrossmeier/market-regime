@@ -1,5 +1,6 @@
 /** Retrospective evaluation ONLY. Never imported by the causal timing engine. */
 import type { Observation, ResearchEvent } from "./types";
+import { COMBINATIONS } from "./combination-config";
 import { ALTERNATIVE_IDS } from "./strategies";
 import type { TimingSignals } from "./timing";
 import { valueAt } from "./silver";
@@ -15,7 +16,10 @@ export const BACKTEST_PROTOCOL = {
   split: "2015-01-01",
   horizons: [21, 63, 126],
   primary: 63,
-  comparisonAlternatives: ALTERNATIVE_IDS,
+  comparisonAlternatives: [
+    ...ALTERNATIVE_IDS,
+    ...COMBINATIONS.map((r) => r.id),
+  ],
   baseRules: [
     "sma50d",
     "sma200d",
@@ -298,8 +302,14 @@ export function buildTimingReport(
   series: Record<string, Observation[]>,
   asOf: string,
   costs: BacktestCosts,
+  extensionStart?: string | null,
 ): TimingReport {
-  const start = timing.firstAvailable;
+  const start =
+    timing.firstAvailable &&
+    extensionStart &&
+    extensionStart > timing.firstAvailable
+      ? extensionStart
+      : timing.firstAvailable;
   if (!start)
     return {
       ...timing,
@@ -314,7 +324,10 @@ export function buildTimingReport(
     };
   const pool = events.filter((e) =>
     (
-      [...BACKTEST_PROTOCOL.baseRules, ...ALTERNATIVE_IDS] as readonly string[]
+      [
+        ...BACKTEST_PROTOCOL.baseRules,
+        ...BACKTEST_PROTOCOL.comparisonAlternatives,
+      ] as readonly string[]
     ).includes(e.rule),
   );
   const outcomes = timingOutcomes(pool, series, asOf, costs, start);
@@ -353,10 +366,15 @@ export function buildTimingReport(
         }
   const portfolios: Portfolio[] = [];
   const definitions = [
-    ...[...BACKTEST_PROTOCOL.baseRules, ...ALTERNATIVE_IDS].map((rule) => [
-      rule,
-      rules.find((r) => r[0] === rule)?.[1] || rule,
-    ]),
+    ...[
+      ...BACKTEST_PROTOCOL.baseRules,
+      ...BACKTEST_PROTOCOL.comparisonAlternatives,
+    ]
+      .filter(
+        (rule) =>
+          !rule.startsWith("turn-") || pool.some((e) => e.rule === rule),
+      )
+      .map((rule) => [rule, rules.find((r) => r[0] === rule)?.[1] || rule]),
     ["buy-hold", "Buy and hold SPY"],
   ];
   for (const [sample, from, to] of [
