@@ -12,6 +12,7 @@ import {
   freshCondition,
   validateRecipe,
 } from "@/lib/rule-editor";
+import { deepDipRecipe } from "@/lib/rule-examples";
 import type { EditorReport, SavedRecipe } from "@/lib/editor-store";
 import type { SeriesDef } from "@/lib/types";
 function FeatureOptions({ features }: { features: FeatureInfo[] }) {
@@ -164,29 +165,49 @@ function NodeEditor({
         Compare with
         <select
           aria-label={`${path} operand type`}
-          value={"feature" in node.right ? "feature" : "number"}
+          value={
+            "feature" in node.right
+              ? node.right.offsetPercent != null
+                ? "offset"
+                : "feature"
+              : node.right.unit === "percent"
+                ? "percent"
+                : "number"
+          }
           onChange={(e) =>
             onChange({
               ...node,
               right:
                 e.target.value === "feature"
                   ? { feature: "daily.sma200" }
-                  : { value: 0 },
+                  : e.target.value === "offset"
+                    ? { feature: "daily.sma200", offsetPercent: -25 }
+                    : e.target.value === "percent"
+                      ? { value: 0, unit: "percent" }
+                      : { value: 0 },
             })
           }
         >
           <option value="feature">Another feature</option>
           <option value="number">Number</option>
+          <option value="offset">Feature ± %</option>
+          {(unit === "fraction" ||
+            ("value" in node.right && node.right.unit === "percent")) && (
+            <option value="percent">Percent → decimal</option>
+          )}
         </select>
       </label>
       {"feature" in node.right ? (
         <label>
-          Other feature
+          Reference feature
           <select
             aria-label={`${path} right feature`}
             value={node.right.feature}
             onChange={(e) =>
-              onChange({ ...node, right: { feature: e.target.value } })
+              onChange({
+                ...node,
+                right: { ...node.right, feature: e.target.value },
+              })
             }
           >
             <FeatureOptions features={features} />
@@ -194,16 +215,50 @@ function NodeEditor({
         </label>
       ) : (
         <label>
-          Threshold{unit === "fraction" ? " · 0.02 = 2%" : " · raw units"}
+          Threshold
+          {node.right.unit === "percent"
+            ? " · % (25 = 0.25)"
+            : unit === "fraction"
+              ? " · 0.02 = 2%"
+              : " · raw units"}
           <input
             aria-label={`${path} threshold`}
             type="number"
             step="any"
             value={node.right.value}
             onChange={(e) =>
-              onChange({ ...node, right: { value: Number(e.target.value) } })
+              onChange({
+                ...node,
+                right: { ...node.right, value: Number(e.target.value) },
+              })
             }
           />
+        </label>
+      )}
+      {"feature" in node.right && node.right.offsetPercent != null && (
+        <label>
+          Offset · % above / below
+          <input
+            aria-label={`${path} percent offset`}
+            type="number"
+            min={-100}
+            max={10000}
+            step="any"
+            value={node.right.offsetPercent}
+            onChange={(e) =>
+              onChange({
+                ...node,
+                right: { ...node.right, offsetPercent: Number(e.target.value) },
+              })
+            }
+          />
+          <span>
+            {node.right.offsetPercent < 0
+              ? `${-node.right.offsetPercent}% below`
+              : `${node.right.offsetPercent}% above`}{" "}
+            reference = {(100 + node.right.offsetPercent).toFixed(2)}% of its
+            value
+          </span>
         </label>
       )}
       {onRemove && (
@@ -321,7 +376,7 @@ export default function RuleEditor({
   const exportJson = () => {
     const a = document.createElement("a"),
       url = URL.createObjectURL(
-        new Blob([JSON.stringify(draft, null, 2)], {
+        new Blob([JSON.stringify({ ...draft, version: 2 }, null, 2)], {
           type: "application/json",
         }),
       );
@@ -379,6 +434,18 @@ export default function RuleEditor({
         >
           New 50/200 draft
         </button>
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => {
+            setDraft(deepDipRecipe());
+            setMessage(
+              "Loaded example: Buy at least 25% below SMA200; Sell on a fresh downward crossing of SMA200. Hold between triggers; Buy wins if both match. Apply to inspect it.",
+            );
+          }}
+        >
+          Example: 25% below SMA200
+        </button>
       </div>
       <div className="editor-inline">
         <label>
@@ -427,6 +494,23 @@ export default function RuleEditor({
             <option value="hold">Hold previous regime</option>
           </select>
         </label>
+        <label>
+          If both rules match
+          <select
+            aria-label="Regime conflict priority"
+            value={draft.conflict ?? "Neutral"}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                conflict: e.target.value as Recipe["conflict"],
+              })
+            }
+          >
+            <option value="Neutral">Neutral</option>
+            <option value="Buy">Buy takes priority</option>
+            <option value="Sell">Sell takes priority</option>
+          </select>
+        </label>
       </div>
       <div className="editor-rule-columns">
         <NodeEditor
@@ -443,9 +527,13 @@ export default function RuleEditor({
         />
       </div>
       <p className="secondary-text">
-        Both rules match → Neutral. Undecidable evidence → retain the last
-        confirmed regime and restart confirmation. A crossing is a one-session
-        event; use greater/less than for sustained confirmation.
+        Both rules match → {draft.conflict ?? "Neutral"}
+        {draft.conflict && draft.conflict !== "Neutral"
+          ? " by explicit priority"
+          : ""}
+        . Undecidable evidence → retain the last confirmed regime and restart
+        confirmation. A crossing is a one-session event; use greater/less than
+        for sustained confirmation.
       </p>
       <details className="editor-details">
         <summary>Add a trailing feature from symbols</summary>

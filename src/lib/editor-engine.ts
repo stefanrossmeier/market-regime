@@ -25,7 +25,8 @@ export function editorCatalog(
       label: id.replaceAll("_", " "),
       group,
       unit:
-        /ret|relative|mom|distance|slope|drawdown|vol_/.test(id) &&
+        (/ret|relative|mom|distance|slope|drawdown|vol_/.test(id) ||
+          /^(rsp_spy_|iwm_spy_|xly_xlp_|xli_xlu_)/.test(id)) &&
         !/(ratio|curve)/.test(id)
           ? "fraction"
           : "number",
@@ -315,7 +316,7 @@ export function evaluateRecipe(
     } else {
       candidate =
         buy && sell
-          ? "Neutral"
+          ? (recipe.conflict ?? "Neutral")
           : buy
             ? "Buy"
             : sell
@@ -325,7 +326,7 @@ export function evaluateRecipe(
                 : "Neutral";
       reason =
         buy && sell
-          ? "Buy and Sell both match: conflict resolves to Neutral."
+          ? `Buy and Sell both match: conflict resolves to ${recipe.conflict ?? "Neutral"}${recipe.conflict && recipe.conflict !== "Neutral" ? " by explicit priority" : ""}.`
           : buy
             ? "Buy conditions match; Sell conditions do not."
             : sell

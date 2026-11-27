@@ -22,7 +22,9 @@ export type FeatureSpec = {
     | "relativeReturn";
   window: number;
 };
-export type Operand = { feature: string } | { value: number };
+export type Operand =
+  | { feature: string; offsetPercent?: number }
+  | { value: number; unit?: "percent" };
 export type Condition = {
   kind: "condition";
   left: string;
@@ -36,7 +38,7 @@ export type RuleGroup = {
 };
 export type RuleNode = Condition | RuleGroup;
 export type Recipe = {
-  version: 1;
+  version: 1 | 2;
   id: string;
   name: string;
   features: FeatureSpec[];
@@ -44,6 +46,7 @@ export type Recipe = {
   sell: RuleGroup;
   confirmation: number;
   otherwise: "Neutral" | "hold";
+  conflict?: State;
 };
 export type RuleTrace = {
   label: string;
@@ -74,7 +77,7 @@ export const freshCondition = (): Condition => ({
   right: { feature: "daily.sma200" },
 });
 export const defaultRecipe = (): Recipe => ({
-  version: 1,
+  version: 2,
   id: "my-regime",
   name: "My 50 / 200 regime",
   features: [],
@@ -120,16 +123,28 @@ export function traceRule(
       children,
     };
   }
+  const resolve = (v: Record<string, number | null>) => {
+    const base =
+      "feature" in node.right
+        ? (v[node.right.feature] ?? null)
+        : node.right.value;
+    if (base == null) return null;
+    const out =
+      "feature" in node.right
+        ? base * (1 + (node.right.offsetPercent ?? 0) / 100)
+        : node.right.unit === "percent"
+          ? base / 100
+          : base;
+    return Number.isFinite(out) ? out : null;
+  };
   const left = values[node.left] ?? null,
-    right =
-      "feature" in node.right
-        ? (values[node.right.feature] ?? null)
-        : node.right.value;
+    right = resolve(values);
   const priorLeft = previous[node.left] ?? null,
-    priorRight =
-      "feature" in node.right
-        ? (previous[node.right.feature] ?? null)
-        : node.right.value;
+    priorRight = resolve(previous);
+  const rightLabel =
+    "feature" in node.right
+      ? `${node.right.feature}${node.right.offsetPercent != null ? ` (${node.right.offsetPercent >= 0 ? "+" : ""}${node.right.offsetPercent}%)` : ""}`
+      : `${node.right.value}${node.right.unit === "percent" ? "%" : ""}`;
   let result: boolean | null = null;
   if (left != null && right != null)
     switch (node.operator) {
@@ -159,7 +174,7 @@ export function traceRule(
         break;
     }
   return {
-    label: `${node.left} ${node.operator} ${"feature" in node.right ? node.right.feature : node.right.value}`,
+    label: `${node.left} ${node.operator} ${rightLabel}`,
     result,
     feature: node.left,
     rightFeature: "feature" in node.right ? node.right.feature : undefined,
@@ -175,7 +190,7 @@ export function validateRecipe(
   const r = input as Recipe;
   if (
     !r ||
-    r.version !== 1 ||
+    (r.version !== 1 && r.version !== 2) ||
     typeof r.id !== "string" ||
     !/^[a-z][a-z0-9-]{1,47}$/.test(r.id) ||
     typeof r.name !== "string" ||
@@ -189,7 +204,8 @@ export function validateRecipe(
     !Number.isInteger(r.confirmation) ||
     r.confirmation < 1 ||
     r.confirmation > 20 ||
-    !["Neutral", "hold"].includes(r.otherwise)
+    !["Neutral", "hold"].includes(r.otherwise) ||
+    (r.conflict != null && !["Neutral", "Buy", "Sell"].includes(r.conflict))
   )
     throw new Error(
       "Confirmation must be 1–20 sessions; choose a valid fallback",
@@ -251,8 +267,14 @@ export function validateRecipe(
       ) ||
       !n.right ||
       ("feature" in n.right
-        ? !keys.has(n.right.feature)
-        : !Number.isFinite(n.right.value) || Math.abs(n.right.value) > 1e12)
+        ? !keys.has(n.right.feature) ||
+          (n.right.offsetPercent != null &&
+            (!Number.isFinite(n.right.offsetPercent) ||
+              n.right.offsetPercent < -100 ||
+              n.right.offsetPercent > 10000))
+        : !Number.isFinite(n.right.value) ||
+          Math.abs(n.right.value) > 1e12 ||
+          (n.right.unit != null && n.right.unit !== "percent"))
     )
       throw new Error("Select valid features, comparison and finite threshold");
   };
@@ -260,5 +282,5 @@ export function validateRecipe(
     throw new Error("Buy and Sell must have condition groups");
   visit(r.buy, 0);
   visit(r.sell, 0);
-  return structuredClone(r);
+  return { ...structuredClone(r), version: 2 };
 }

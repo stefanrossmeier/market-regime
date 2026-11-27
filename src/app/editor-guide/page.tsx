@@ -54,11 +54,41 @@ export default function Guide() {
           a yield difference threshold of 0.25 means 0.25 percentage points.
         </p>
         <p>
-          When both directions match, the candidate is Neutral. An unresolved
-          rule caused by missing evidence retains the last confirmed regime and
-          restarts confirmation. The inspector shows TRUE, FALSE or UNKNOWN for
-          each condition. An AND with a known false operand is false; an OR with
-          a known true operand is true.
+          When both directions match, the candidate defaults to Neutral. You can
+          explicitly give Buy or Sell priority with the overlap selector. An
+          unresolved rule caused by missing evidence retains the last confirmed
+          regime and restarts confirmation. The inspector shows TRUE, FALSE or
+          UNKNOWN for each condition. An AND with a known false operand is
+          false; an OR with a known true operand is true.
+        </p>
+      </section>
+      <section className="panel">
+        <h2>Percentages and the deep-dip example</h2>
+        <p>
+          Choose Feature ± % to compare with an adjusted reference. Select daily
+          SMA200 and enter −25 to use 25% below that average, or 75% of its
+          value. Positive offsets mean above the reference. The inspector shows
+          the adjusted numeric threshold. For fractional return or distance
+          features, choose Percent → decimal and enter 25 to mean 25% (0.25),
+          without typing a decimal fraction.
+        </p>
+        <p>
+          The button Example: 25% below SMA200 loads Buy when price ≤ 0.75 ×
+          daily SMA200, and Sell when price freshly crosses below daily SMA200.
+          It uses one-session confirmation and holds the previous regime between
+          triggers. A Buy can therefore remain active during a recovery while
+          price is still below the average. Buy takes priority if a single move
+          meets both conditions. The priority and all conditions are editable.
+          Before the first confirmed state it remains unavailable; otherwise an
+          initial no-trigger state is Neutral/cash.
+        </p>
+        <p>
+          A downward crossing needs the previous known price at or above the
+          previous SMA200, and the current known price below the current SMA200.
+          Percentage-adjusted crossings similarly use each session’s own
+          reference; they never compare a previous price with a future average.
+          Apply previews the example; Save and apply makes it available as a
+          saved definition.
         </p>
       </section>
       <section className="panel">
