@@ -3,6 +3,7 @@ import path from "node:path";
 import { dataRoot, REGISTRY } from "./config";
 import { acquireLock, atomicJson, jsonFile, sha256 } from "./storage";
 import { parseCsv } from "./sources";
+
 import type { SeriesDef, Unit } from "./types";
 export type ImportRecord = {
   series: SeriesDef;
@@ -55,6 +56,17 @@ export async function importDataset(
       importedAt,
       sha256: sha256(csv),
     };
+    if (
+      (
+        await jsonFile<SeriesDef[]>(path.join(root, "symbols.json")).catch(
+          (e: NodeJS.ErrnoException) => {
+            if (e.code === "ENOENT") return [];
+            throw e;
+          },
+        )
+      ).some((s) => s.id === id)
+    )
+      throw new Error("Series ID is reserved by a downloaded symbol");
     const current = await listImports(root);
     await atomicJson(path.join(dir, "registry.json"), [
       ...current.filter((x) => x.series.id !== id),

@@ -24,11 +24,11 @@ export default async function StrategiesPage() {
       <section className="panel">
         <h2>Start with the daily 50/200 crossover</h2>
         <p>
-          The default strategy uses actual completed <b>daily trading closes</b>
-          . SMA50 is the mean of the last 50 closes; SMA200 is the mean of the
-          last 200. A cross above is Buy; a cross below is Sell. Equality keeps
-          the previous side. There is no monthly aggregation or extra
-          confirmation delay.
+          The daily crossover preset uses actual completed{" "}
+          <b>daily trading closes</b>. SMA50 is the mean of the last 50 closes;
+          SMA200 is the mean of the last 200. A cross above is Buy; a cross
+          below is Sell. Equality keeps the previous side. There is no monthly
+          aggregation or extra confirmation delay.
         </p>
         <p>
           The chart displays both averages. This is different from the existing

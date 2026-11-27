@@ -1,9 +1,26 @@
 import { readDashboard } from "@/lib/storage";
 import { errorResponse, noStore } from "@/lib/http";
 export const dynamic = "force-dynamic";
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const dashboard = await readDashboard();
+    if (new URL(request.url).searchParams.get("view") === "regime") {
+      if (dashboard.timing) {
+        dashboard.timing.outcomes = [];
+        dashboard.timing.scores = [];
+        dashboard.timing.portfolios = [];
+      }
+      if (dashboard.turns) {
+        dashboard.turns.assessments = [];
+        dashboard.turns.targets = [];
+      }
+      dashboard.research = {
+        ...dashboard.research,
+        signals: [],
+        events: [],
+        evaluation: [],
+      };
+    }
     if (dashboard.timing) {
       dashboard.timing.outcomes = dashboard.timing.outcomes.filter(
         (o) => o.horizon === 63,

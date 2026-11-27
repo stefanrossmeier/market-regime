@@ -1860,3 +1860,241 @@ footer {
 .turn-research .timing-controls label {
   flex-wrap: wrap;
 }
+
+/* One regime workbench and explicit user rule controls. */
+.regime-panel,
+.editor-panel {
+  margin: 24px 0;
+  padding: 28px;
+  scroll-margin-top: 90px;
+}
+.workbench-controls,
+.editor-inline {
+  display: flex;
+  gap: 14px;
+  align-items: end;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.workbench-controls {
+  justify-content: space-between;
+}
+.workbench-controls label,
+.editor-inline label,
+.rule-condition label,
+.editor-details > label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  color: #526777;
+}
+.workbench-controls label:has(input[type="checkbox"]) {
+  flex-direction: row;
+  align-items: center;
+}
+.workbench-controls select,
+.editor-panel select,
+.editor-panel input,
+.inspect-date input,
+.editor-panel textarea {
+  border: 1px solid #d5e0e7;
+  border-radius: 6px;
+  background: white;
+  color: #19394c;
+  padding: 10px;
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+.workbench-controls > label {
+  max-width: 100%;
+}
+.editor-panel input[type="number"] {
+  width: 155px;
+}
+.editor-panel textarea {
+  width: 100%;
+  font-family: monospace;
+}
+.button.small {
+  padding: 9px 13px;
+  font-size: 13px;
+}
+.regime-summary {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: 24px;
+  background: #f2f7f9;
+  border: 1px solid #dce6ec;
+  border-radius: 8px;
+  padding: 20px;
+  margin: 16px 0 24px;
+}
+.regime-summary article > span {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.8px;
+  color: #6e8090;
+  margin-bottom: 12px;
+}
+.regime-summary p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 7px 0;
+}
+.regime-summary b:not(.badge) {
+  font-size: 24px;
+}
+.regime-explanation {
+  border-top: 1px solid #dce6ec;
+  padding-top: 24px;
+  margin-top: 24px;
+  scroll-margin-top: 90px;
+}
+.regime-explanation h3 {
+  font-size: 23px;
+  margin-top: 12px;
+}
+.regime-explanation p {
+  line-height: 1.7;
+}
+.regime-explanation th,
+.regime-explanation td {
+  white-space: normal;
+  min-width: 90px;
+  vertical-align: top;
+}
+.regime-explanation td:last-child {
+  min-width: 230px;
+}
+.regime-explanation details,
+.portfolio-comparison {
+  background: #f7fafb;
+  border-radius: 8px;
+  padding: 16px;
+  margin: 20px 0;
+}
+.editor-rule-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.rule-group {
+  border: 1px solid #d7e3e9;
+  border-left: 3px solid #658692;
+  border-radius: 7px;
+  margin: 12px 0;
+  padding: 14px;
+  min-width: 0;
+  background: #fcfefe;
+}
+.rule-group legend {
+  padding: 0 7px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.rule-condition {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  background: #edf4f6;
+  padding: 12px;
+  margin: 14px 0;
+  border-radius: 6px;
+}
+.rule-condition select {
+  width: 100%;
+  font-size: 12px;
+}
+.rule-condition input[type="number"] {
+  width: 100%;
+}
+.editor-details {
+  margin: 20px 0;
+  padding: 16px 0;
+  border-top: 1px solid #dce6ec;
+}
+.editor-details summary,
+.regime-explanation summary,
+.portfolio-comparison summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #244b5f;
+}
+.editor-details p {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.editor-feature {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px;
+  margin-top: 8px;
+  background: #edf4f6;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.editor-actions {
+  border-top: 1px solid #dce6ec;
+  padding-top: 20px;
+}
+.editor-message {
+  color: #15735e;
+  line-height: 1.6;
+}
+.trace-tree,
+.rule-trace ul {
+  list-style: none;
+  margin: 12px 0;
+  padding-left: 10px;
+}
+.rule-trace {
+  padding: 10px 5px 8px 10px;
+  border-left: 3px solid #bdcbd1;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.rule-trace.passed {
+  border-color: #13886b;
+}
+.rule-trace.failed {
+  border-color: #cf4a55;
+}
+.trace-result {
+  display: inline-block;
+  font-weight: 700;
+  font-size: 10px;
+  padding: 4px 6px;
+  background: #e6eef1;
+  border-radius: 4px;
+  margin-right: 8px;
+}
+.rule-trace code {
+  overflow-wrap: anywhere;
+}
+.trace-operands {
+  display: block;
+  margin-top: 8px;
+  color: #536b7b;
+}
+@media (max-width: 800px) {
+  .regime-summary,
+  .editor-rule-columns {
+    grid-template-columns: 1fr;
+  }
+  .regime-panel,
+  .editor-panel {
+    padding: 18px;
+  }
+  .workbench-controls .range-control {
+    flex-wrap: wrap;
+  }
+  .editor-inline label {
+    flex: 1 1 180px;
+  }
+  .workbench-controls select {
+    width: 100%;
+  }
+}

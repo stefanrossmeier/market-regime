@@ -41,6 +41,7 @@ import {
   writeCsv,
 } from "./storage";
 import { listImports } from "./imports";
+import { listSymbols } from "./symbols";
 import type {
   BronzeManifest,
   Dashboard,
@@ -109,7 +110,12 @@ export async function updatePipeline(options: PipelineOptions = {}) {
       };
     } | null = null;
     const imports = await listImports(root);
-    let registry: SeriesDef[] = [...REGISTRY, ...imports.map((x) => x.series)];
+    const symbols = await listSymbols(root);
+    const downloadable = [...REGISTRY, ...symbols];
+    let registry: SeriesDef[] = [
+      ...downloadable,
+      ...imports.map((x) => x.series),
+    ];
     const observations: Record<string, Observation[]> = {};
     if (options.offline) {
       const pointer = await jsonFile<{ runId: string }>(
@@ -171,16 +177,14 @@ export async function updatePipeline(options: PipelineOptions = {}) {
       // Preserve core and imported source definitions from this retained bronze run.
       registry = [
         ...new Map(
-          [
-            ...REGISTRY,
-            ...manifest.sources
-              .filter((x) => x.series.provider === "import")
-              .map((x) => x.series),
-          ].map((s) => [s.id, s]),
+          [...REGISTRY, ...manifest.sources.map((x) => x.series)].map((s) => [
+            s.id,
+            s,
+          ]),
         ).values(),
       ];
     } else {
-      for (const series of REGISTRY) {
+      for (const series of downloadable) {
         await status(`Downloading ${series.label}`);
         try {
           const url = sourceUrl(series, asOf),
