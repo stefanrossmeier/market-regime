@@ -740,3 +740,15 @@ h2 {
   font-size: 10px;
   line-height: 1.8;
 }
+
+.overlay-toggle {
+  cursor: pointer;
+  gap: 8px;
+  color: inherit;
+}
+.overlay-toggle .switch-track {
+  flex: 0 0 28px;
+}
+.zone-controls .overlay-toggle[aria-checked="true"] .switch-track {
+  background: #4338ca;
+}

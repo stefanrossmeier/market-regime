@@ -30,3 +30,6 @@ docs/*-results.json
 # Instance-specific private data-repository configuration.
 config/storage.local.json
 market-regime-data/
+
+# Source release artifacts and temporary verification output.
+dist/

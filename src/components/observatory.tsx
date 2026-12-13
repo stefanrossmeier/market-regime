@@ -300,7 +300,14 @@ export default function Observatory({
   useEffect(() => {
     setHoveredContact(null);
     setHoveredWarningDate(null);
-  }, [bounds.from, bounds.to, logScale, showMonthlyZones]);
+  }, [
+    bounds.from,
+    bounds.to,
+    logScale,
+    showMonthlyZones,
+    enabledSignals,
+    selectedWarning,
+  ]);
   const data = useMemo(
     () =>
       report?.rows
@@ -419,11 +426,21 @@ export default function Observatory({
     bounds.to,
     showRetiredZones,
   ]);
+  const displayedZones = currentZones.filter((zone) =>
+    zoneSpans.some((span) => span.label && span.zone.id === zone.id),
+  );
   const visibleContacts = useMemo(() => {
     const indexByDate = new Map(data.map((row) => [row.date, row.index])),
       shown = new Map(zoneSpans.map((span) => [span.zone.id, span.zone]));
     return [...shown.values()].flatMap((zone) =>
-      zone.contacts
+      [
+        ...new Map(
+          [...zone.contacts, ...(zone.notableExtrema || [])].map((contact) => [
+            `${contact.session}:${contact.extremum}`,
+            contact,
+          ]),
+        ).values(),
+      ]
         .filter((contact) => indexByDate.has(contact.session))
         .map((contact) => ({
           zone,
@@ -627,20 +644,22 @@ export default function Observatory({
               >
                 <span>Recovery warnings · experimental</span>
                 {CHART_SIGNALS.map((signal) => (
-                  <label key={signal.id}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Show ${signal.shortLabel}`}
-                      checked={enabledSignals.includes(signal.id)}
-                      onChange={(event) => {
-                        const checked = event.currentTarget.checked;
-                        setEnabledSignals((ids) =>
-                          checked
-                            ? [...ids, signal.id]
-                            : ids.filter((id) => id !== signal.id),
-                        );
-                      }}
-                    />
+                  <button
+                    key={signal.id}
+                    className="scale-toggle overlay-toggle"
+                    type="button"
+                    role="switch"
+                    aria-label={`Show ${signal.shortLabel}`}
+                    aria-checked={enabledSignals.includes(signal.id)}
+                    onClick={() =>
+                      setEnabledSignals((ids) =>
+                        ids.includes(signal.id)
+                          ? ids.filter((id) => id !== signal.id)
+                          : [...ids, signal.id],
+                      )
+                    }
+                  >
+                    <span className="switch-track" aria-hidden="true" />
                     <svg width="25" height="12" aria-hidden="true">
                       <line
                         x1="0"
@@ -653,7 +672,7 @@ export default function Observatory({
                       />
                     </svg>
                     {signal.shortLabel}
-                  </label>
+                  </button>
                 ))}
                 {signalError && (
                   <span role="status">Markers unavailable: {signalError}</span>
@@ -662,18 +681,18 @@ export default function Observatory({
             )}
             {!warningPreview && (
               <div className="zone-controls">
-                <label>
-                  <input
-                    type="checkbox"
-                    aria-label="Show monthly zones"
-                    checked={showMonthlyZones}
-                    onChange={(event) =>
-                      setShowMonthlyZones(event.currentTarget.checked)
-                    }
-                  />
+                <button
+                  className="scale-toggle overlay-toggle"
+                  type="button"
+                  role="switch"
+                  aria-label="Show monthly zones"
+                  aria-checked={showMonthlyZones}
+                  onClick={() => setShowMonthlyZones((enabled) => !enabled)}
+                >
+                  <span className="switch-track" aria-hidden="true" />
                   <span className="zone-swatch" />
                   Monthly zones
-                </label>
+                </button>
                 <span>
                   {zoneError
                     ? `Zones unavailable: ${zoneError}`
@@ -700,7 +719,7 @@ export default function Observatory({
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart
-                    key={`${report.runId}:${bounds.from}:${bounds.to}:${logScale}:${showMonthlyZones}:${showRetiredZones}`}
+                    key={`${report.runId}:${bounds.from}:${bounds.to}:${logScale}:${showMonthlyZones}:${showRetiredZones}:${enabledSignals.slice().sort().join(",")}:${selectedWarning}`}
                     data={data}
                     margin={{ top: 22, right: 25, bottom: 15, left: 8 }}
                   >
@@ -853,9 +872,11 @@ export default function Observatory({
                                 M{" "}
                                 {span.zone.kind === "HISTORY_HIGH"
                                   ? "high "
-                                  : span.zone.kind === "MAJOR_SWING"
-                                    ? "swing "
-                                    : ""}
+                                  : span.zone.historical
+                                    ? "long "
+                                    : span.zone.kind === "MAJOR_SWING"
+                                      ? "swing "
+                                      : ""}
                                 {number(span.zone.center, 0)}
                               </text>
                             )}
@@ -1081,7 +1102,7 @@ export default function Observatory({
                 </div>
                 <details>
                   <summary>
-                    {currentZones.length} active monthly zones · contacts and
+                    {displayedZones.length} visible monthly zones · contacts and
                     evidence
                   </summary>
                   <label className="zone-history-toggle">
@@ -1107,7 +1128,7 @@ export default function Observatory({
                         </tr>
                       </thead>
                       <tbody>
-                        {currentZones.map((zone) => (
+                        {displayedZones.map((zone) => (
                           <tr key={zone.id}>
                             <td>
                               {number(zone.lower, 0)}–{number(zone.upper, 0)}
@@ -1115,7 +1136,7 @@ export default function Observatory({
                             <td>
                               {zone.kind === "HISTORY_HIGH"
                                 ? `Recorded high since ${monthlyZones.historyStart?.slice(0, 4)}`
-                                : `${zone.kind === "MAJOR_SWING" ? "Remarkable swing" : "Repeated tests"} · ${zone.contacts.length} contacts${zone.twoSided ? " · both sides" : ""}`}
+                                : `${zone.historical ? "Historical landmark" : zone.kind === "MAJOR_SWING" ? "Remarkable swing" : "Repeated tests"} · ${zone.contacts.length} contacts${zone.twoSided ? " · both sides" : ""}`}
                             </td>
                             <td>
                               {zone.fromAbove} / {zone.fromBelow}
@@ -1131,6 +1152,20 @@ export default function Observatory({
                                   </div>
                                 ))}
                               </details>
+                              {!!zone.notableExtrema?.length && (
+                                <details className="contact-list">
+                                  <summary>Monthly extrema</summary>
+                                  {zone.notableExtrema.map((contact) => (
+                                    <div
+                                      key={`${contact.session}:${contact.extremum}`}
+                                    >
+                                      {contact.session} ·{" "}
+                                      {contact.extremum.toLowerCase()}{" "}
+                                      {number(contact.price, 2)}
+                                    </div>
+                                  ))}
+                                </details>
+                              )}
                             </td>
                             <td>
                               <strong>
@@ -1170,15 +1205,18 @@ export default function Observatory({
                     Monthly anchors use completed months and 2-month pivot
                     confirmation. Contacts are exact daily turning highs/lows,
                     confirmed after 3 sessions, separated by at least 10
-                    sessions and a 5-session departure. Bands have ±1%
-                    tolerance. Recent major monthly turns can be shown before 3
-                    contacts, explicitly labelled as swing references. An
-                    observed dominance radius of at least 6 months is an
-                    additional qualifying criterion; strong reversals and the
-                    recorded high can qualify independently. The continuous
-                    dashed lead-in displays historical evidence; it does not
-                    claim the zone was known then. Solid bands start at the
-                    known-since date and stay open to the right.
+                    sessions and a 5-session departure. Current bands have ±1%
+                    tolerance; long-term landmarks use ±1.5%. There is no
+                    three-year age cutoff. High-dominance historical levels
+                    remain eligible across the full downloaded history. Recent
+                    major monthly turns can be shown before 3 contacts,
+                    explicitly labelled as swing references. An observed
+                    dominance radius of at least 6 months is an additional
+                    qualifying criterion; strong reversals and the recorded high
+                    can qualify independently. The continuous dashed lead-in
+                    displays historical evidence; it does not claim the zone was
+                    known then. Solid bands start at the known-since date and
+                    stay open to the right.
                   </p>
                   {monthlyZones.warnings.map((warning) => (
                     <p key={warning}>{warning}</p>

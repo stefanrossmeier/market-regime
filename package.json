@@ -13,10 +13,20 @@
     "rebuild": "node --import tsx scripts/update.ts --offline",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write src tests scripts/*.ts docs/*.md README.md next.config.ts tsconfig.json package.json",
+    "format": "prettier --write .",
     "research:warnings": "node --import tsx scripts/research-warnings.ts",
     "data:init": "node --import tsx scripts/init-data.ts",
-    "data:download": "node --import tsx scripts/update.ts"
+    "data:download": "node --import tsx scripts/update.ts",
+    "data:prepare": "node --import tsx scripts/prepare-data.ts",
+    "doctor": "node --import tsx scripts/doctor.ts",
+    "format:check": "prettier --check .",
+    "audit:publication": "node scripts/check-publication.mjs",
+    "check": "npm run format:check && npm run typecheck && npm test && npm run audit:publication",
+    "smoke": "node --import tsx scripts/smoke.ts",
+    "verify": "bash scripts/verify.sh",
+    "release:package": "node --import tsx scripts/package-release.ts",
+    "release:prepare": "bash scripts/release.sh",
+    "audit:dependencies": "npm audit --omit=dev"
   },
   "dependencies": {
     "lucide-react": "1.80.0",
@@ -32,5 +42,16 @@
     "prettier": "3.10.1",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
-  }
+  },
+  "description": "Local-first market regime charts with causal overlays and separate private data storage",
+  "license": "Apache-2.0",
+  "author": "Stefan Roßmeier",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stefanrossmeier/market-regime.git"
+  },
+  "bugs": {
+    "url": "https://github.com/stefanrossmeier/market-regime/issues"
+  },
+  "homepage": "https://github.com/stefanrossmeier/market-regime#readme"
 }

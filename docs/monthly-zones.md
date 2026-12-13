@@ -1,4 +1,4 @@
-# Monthly horizontal zones — v2 refinement
+# Monthly horizontal zones — v3 historical landmarks
 
 Monthly zones are descriptive context. They do not change the six-regime model, MACD crossover rules or SMA50 reclaim rules. True daily OHLC comes from retained Yahoo bronze responses; completed monthly candles determine zone anchors. Exact daily wick contacts provide the visible evidence.
 
@@ -6,7 +6,7 @@ Monthly zones are descriptive context. They do not change the six-regime model, 
 
 The first view split a band every time its metadata or rank changed, leaving gaps. It also plotted wick-based levels on a close-only chart without showing the wicks. For example, an invented daily low of 95 with a close of 100 cannot appear to touch a low-based zone on an unadorned close line. The first detector also rejected new major turns unless they already had three independent monthly encounters, and ranked some stale levels above recent turns.
 
-The revised view draws one continuous band for each selected level. It starts five trading sessions before its first visible contact and extends into the blank right margin. Hollow/filled rings identify exact high/low prices; short stems join those prices to their actual daily closes. Hover shows the date, wick value, contact-confirmation date and zone-known date. The evidence table lists exact contact dates and prices. There are no fabricated contacts at the close or at month end.
+The revised view draws one continuous band for each selected level. It starts five trading sessions before its first visible contact and extends into the blank right margin. Hollow/filled rings identify exact high/low prices; short stems join those prices to their actual daily closes. Hover shows the date, wick value, contact-confirmation date and zone-known date. The evidence table lists exact contact dates and prices. Historical bands also retain confirmed monthly extrema from nearby anchors: their rings remain visible even when several wicks belong to one independent contact episode. Those extra extrema do not inflate the independent contact count. There are no fabricated contacts at the close or at month end.
 
 ## Qualification criteria are additive
 
@@ -19,7 +19,7 @@ A monthly candidate is a strict high/low relative to two complete months before 
 
 Each zone records which criteria it meets. A one-contact remarkable zone is labelled as a swing reference, not as a three-test zone. When later independent contacts accumulate, it can become a repeated-test zone without inventing earlier evidence.
 
-The map remains sparse: at most four non-record zones plus the recorded high, centers separated by at least 2.5%. Up to two slots prioritize recent remarkable turns (within 36 months). Other zones need a contact in the past 24 months. Ranking also uses contact count (capped to limit the influence of old clusters), both-side evidence, price excursion, observed dominance, recency and distance from the latest completed monthly close. A contact count alone no longer lets distant stale levels crowd out recent turns.
+The current-price map remains sparse: at most four non-record zones plus the recorded high, centers separated by at least 2.5%. Up to six additional historical landmarks are independently selected when their observed dominance radius reaches 24 months on each side, without a current-price ratio or contact-recency gate. The chart clips these to the selected span’s price range, so old areas appear in longer views. Nearby landmark centers are de-duplicated; historical bands use ±1.5% so a shared area can contain closely spaced old extremes. Up to two current-zone slots prioritize the most recent remarkable turns. There is no three-year age cutoff for remarkable turns or dominance-qualified candidates. Other zones need a contact in the past 24 months. Ranking also uses contact count (capped to limit the influence of old clusters), both-side evidence, price excursion, observed dominance, recency and distance from the latest completed monthly close. A contact count alone no longer lets distant stale levels crowd out recent turns.
 
 ## Dominance: the temporal analogue
 
@@ -55,7 +55,7 @@ Tests use invented daily and monthly prices to check that a remarkable trough or
 
 ## Medallion persistence and limitations
 
-Normal updates write to the configured data directory in the separate data checkout: `silver/<run-id>/sp500-ohlc.json`, `sp500-monthly-ohlc.json` (including exact extrema dates/closes), and `gold/<run-id>/monthly-zones.json`. The configuration is versioned as `monthly-zones-v2`; incompatible saved v1 results are rebuilt from checksummed bronze. `GET /api/zones` supports older runs without another network download.
+Normal updates write to the configured data directory in the separate data checkout: `silver/<run-id>/sp500-ohlc.json`, `sp500-monthly-ohlc.json` (including exact extrema dates/closes), and `gold/<run-id>/monthly-zones.json`. The configuration is versioned as `monthly-zones-v3`; incompatible saved v1 results are rebuilt from checksummed bronze. `GET /api/zones` supports older runs without another network download.
 
 History starts in 1990. The recorded high is the high of that available history, not independently verified coverage of all earlier dates. Historical quotes are latest-vintage; original release timestamps and later provider corrections remain limitations. The detector is an explicit approximation of discretionary chart drawing, not a proven trading forecast. Weekly and quarterly families remain outside this version.
 

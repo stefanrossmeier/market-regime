@@ -76,9 +76,10 @@ export function completedMonthlyBars(
 export function zoneContacts(
   months: MonthlyBar[],
   center: number,
+  halfWidth: number = C.halfWidth,
 ): ZoneContact[] {
-  const lower = center * (1 - C.halfWidth),
-    upper = center * (1 + C.halfWidth),
+  const lower = center * (1 - halfWidth),
+    upper = center * (1 + halfWidth),
     contacts: ZoneContact[] = [];
   let previousTouch = false;
   for (const bar of months) {
@@ -142,8 +143,10 @@ function makeZone(
   current: MonthlyBar,
   kind: MonthlyZone["kind"],
   contactsOverride?: ZoneContact[],
+  halfWidth: number = C.halfWidth,
 ): MonthlyZone {
-  const contacts = contactsOverride || zoneContacts(months, candidate.center),
+  const contacts =
+      contactsOverride || zoneContacts(months, candidate.center, halfWidth),
     fromAbove = contacts.filter((c) => c.side === "ABOVE").length,
     fromBelow = contacts.filter((c) => c.side === "BELOW").length;
   const age = contacts.length
@@ -164,8 +167,8 @@ function makeZone(
     timeframe: "MONTHLY",
     kind,
     center: candidate.center,
-    lower: candidate.center * (1 - C.halfWidth),
-    upper: candidate.center * (1 + C.halfWidth),
+    lower: candidate.center * (1 - halfWidth),
+    upper: candidate.center * (1 + halfWidth),
     anchorPeriod: candidate.anchorPeriod,
     anchorSession: candidate.anchorSession,
     anchorPrice: candidate.center,
@@ -236,9 +239,10 @@ export function dailyZoneContacts(
     side: "ABOVE" | "BELOW";
     confirmedSession: string;
   },
+  halfWidth: number = C.halfWidth,
 ): ZoneContact[] {
-  const lower = center * (1 - C.halfWidth),
-    upper = center * (1 + C.halfWidth);
+  const lower = center * (1 - halfWidth),
+    upper = center * (1 + halfWidth);
   const eligible = points.filter(
     (point) =>
       point.confirmedSession <= cutoff &&
@@ -302,7 +306,11 @@ export function detectMonthlyZones(
   )
     throw new Error("Monthly bars must be unique and chronological");
   const candidates: Candidate[] = [],
-    snapshots: ZoneSnapshot[] = [];
+    snapshots: ZoneSnapshot[] = [],
+    historicalKnown = new Map<
+      string,
+      { session: string; availableAt: string }
+    >();
   const dailyPoints = daily ? dailyZonePivots(daily) : undefined;
   let record: {
     price: number;
@@ -381,36 +389,55 @@ export function detectMonthlyZones(
       }
     }
     const prefix = months.slice(0, i + 1),
-      qualified: MonthlyZone[] = [];
-    const contactsFor = (candidate: Candidate) =>
-      daily && dailyPoints
-        ? dailyZoneContacts(
-            daily,
-            dailyPoints,
-            candidate.center,
-            current.session,
-            {
-              session: candidate.anchorSession,
-              price: candidate.center,
-              close: candidate.anchorClose,
-              side: candidate.side,
-              confirmedSession: candidate.confirmedSession,
-            },
-          )
-        : undefined;
+      qualified: MonthlyZone[] = [],
+      historical: MonthlyZone[] = [];
+    const contactsFor = (
+      candidate: Candidate,
+      halfWidth: number = C.halfWidth,
+    ) => {
+      if (!daily || !dailyPoints) return undefined;
+      const points: DailyPoint[] = [...dailyPoints];
+      // A confirmed monthly anchor remains genuine evidence even when its
+      // daily high is a plateau and therefore not a strict three-day pivot.
+      if (halfWidth === C.historicalHalfWidth)
+        for (const other of candidates) {
+          if (other.confirmedSession > current.session) continue;
+          const index = daily.findIndex(
+            (bar) => bar.date === other.anchorSession,
+          );
+          if (index >= 0)
+            points.push({
+              index,
+              period: other.anchorPeriod,
+              session: other.anchorSession,
+              price: other.center,
+              close: other.anchorClose,
+              side: other.side,
+              extremum: other.side === "ABOVE" ? "LOW" : "HIGH",
+              confirmedSession: other.confirmedSession,
+            });
+        }
+      return dailyZoneContacts(
+        daily,
+        points,
+        candidate.center,
+        current.session,
+        {
+          session: candidate.anchorSession,
+          price: candidate.center,
+          close: candidate.anchorClose,
+          side: candidate.side,
+          confirmedSession: candidate.confirmedSession,
+        },
+        halfWidth,
+      );
+    };
     for (const candidate of candidates) {
       const contacts = contactsFor(candidate),
         zone = makeZone(candidate, prefix, current, "REPEATED", contacts);
-      const ageMonths =
-        (Number(current.period.slice(0, 4)) -
-          Number(candidate.anchorPeriod.slice(0, 4))) *
-          12 +
-        Number(current.period.slice(5)) -
-        Number(candidate.anchorPeriod.slice(5));
       const major =
-        (zone.reversalProminence >= C.majorSwingProminence ||
-          zone.dominance.radiusMonths >= C.minimumDominanceMonths) &&
-        ageMonths <= C.majorSwingLookbackMonths;
+        zone.reversalProminence >= C.majorSwingProminence ||
+        zone.dominance.radiusMonths >= C.minimumDominanceMonths;
       if (zone.contacts.length < C.minimumContacts && !major) continue;
       zone.kind =
         zone.contacts.length >= C.minimumContacts ? "REPEATED" : "MAJOR_SWING";
@@ -429,6 +456,40 @@ export function detectMonthlyZones(
         zone.knownFrom = current.session;
         zone.knownAt = current.availableAt;
       }
+      if (zone.dominance.radiusMonths >= C.minimumHistoricalDominanceMonths) {
+        if (!historicalKnown.has(candidate.id))
+          historicalKnown.set(candidate.id, current);
+        const known = historicalKnown.get(candidate.id)!;
+        const landmark = makeZone(
+          candidate,
+          prefix,
+          current,
+          "MAJOR_SWING",
+          contactsFor(candidate, C.historicalHalfWidth),
+          C.historicalHalfWidth,
+        );
+        landmark.historical = true;
+        landmark.notableExtrema = candidates
+          .filter(
+            (other) =>
+              other.confirmedSession <= current.session &&
+              other.center >= landmark.lower &&
+              other.center <= landmark.upper,
+          )
+          .map((other) => ({
+            period: other.anchorPeriod,
+            session: other.anchorSession,
+            side: other.side,
+            price: other.center,
+            close: other.anchorClose,
+            extremum: other.side === "ABOVE" ? "LOW" : "HIGH",
+            confirmedSession: other.confirmedSession,
+          }));
+        landmark.knownFrom = known.session;
+        landmark.knownAt = known.availableAt;
+        landmark.qualificationReasons = ["HISTORICAL_DOMINANCE"];
+        historical.push(landmark);
+      }
       const lastContact = zone.contacts.at(-1),
         contactAge = lastContact
           ? (Number(current.period.slice(0, 4)) -
@@ -441,7 +502,8 @@ export function detectMonthlyZones(
       if (
         ratio >= C.minimumPriceRatio &&
         ratio <= C.maximumPriceRatio &&
-        (major || contactAge <= C.maximumContactAgeMonths)
+        (zone.dominance.radiusMonths >= C.minimumDominanceMonths ||
+          contactAge <= C.maximumContactAgeMonths)
       )
         qualified.push(zone);
     }
@@ -488,14 +550,8 @@ export function detectMonthlyZones(
     const majorTurns = qualified
       .filter(
         (zone) =>
-          (zone.reversalProminence >= C.majorSwingProminence ||
-            zone.dominance.radiusMonths >= C.minimumDominanceMonths) &&
-          (Number(current.period.slice(0, 4)) -
-            Number(zone.anchorPeriod.slice(0, 4))) *
-            12 +
-            Number(current.period.slice(5)) -
-            Number(zone.anchorPeriod.slice(5)) <=
-            C.majorSwingLookbackMonths,
+          zone.reversalProminence >= C.majorSwingProminence ||
+          zone.dominance.radiusMonths >= C.minimumDominanceMonths,
       )
       .sort(
         (a, b) =>
@@ -507,6 +563,28 @@ export function detectMonthlyZones(
       add(zone);
     }
     for (const zone of qualified) add(zone);
+    // Historical landmarks are ranked independently of today's price. The view
+    // clips them to its selected price range, so old extremes appear on long spans.
+    let historicalCount = 0;
+    for (const landmark of historical.sort(
+      (a, b) =>
+        b.dominance.radiusMonths - a.dominance.radiusMonths ||
+        b.reversalProminence - a.reversalProminence ||
+        a.id.localeCompare(b.id),
+    )) {
+      if (historicalCount >= C.maximumHistoricalZones) break;
+      if (
+        selected.some(
+          (zone) =>
+            Math.abs(Math.log(zone.center / landmark.center)) <=
+            C.minimumSeparation,
+        ) ||
+        Math.abs(Math.log(high.center / landmark.center)) <= C.minimumSeparation
+      )
+        continue;
+      selected.push(landmark);
+      historicalCount++;
+    }
     selected.push(high);
     snapshots.push({
       session: current.session,

@@ -1,6 +1,6 @@
 export const MONTHLY_ZONE_COLOR = "#4338ca";
 export const MONTHLY_ZONE_CONFIG = {
-  version: "monthly-zones-v2",
+  version: "monthly-zones-v3",
   pivotMonths: 2,
   minimumProminence: 0.05,
   halfWidth: 0.01,
@@ -9,7 +9,9 @@ export const MONTHLY_ZONE_CONFIG = {
   majorSwingProminence: 0.1,
   majorSwingMeasure: "larger-side-excursion",
   minimumDominanceMonths: 6,
-  majorSwingLookbackMonths: 36,
+  minimumHistoricalDominanceMonths: 24,
+  maximumHistoricalZones: 6,
+  historicalHalfWidth: 0.015,
   maximumMajorSwings: 2,
   maximumContactAgeMonths: 24,
   dailyPivotSessions: 3,
@@ -69,6 +71,7 @@ export type MonthlyZone = {
   timeframe: "MONTHLY";
   kind: "REPEATED" | "MAJOR_SWING" | "HISTORY_HIGH";
   center: number;
+  historical?: boolean;
   lower: number;
   upper: number;
   anchorPeriod: string;
@@ -77,6 +80,7 @@ export type MonthlyZone = {
   knownFrom: string;
   knownAt: string;
   contacts: ZoneContact[];
+  notableExtrema?: ZoneContact[];
   fromAbove: number;
   fromBelow: number;
   twoSided: boolean;

@@ -497,3 +497,41 @@ test("a remarkable local high can qualify from price prominence with only one co
   assert.ok(zone.qualificationReasons.includes("PROMINENCE"));
   assert.ok(zone.dominance.radiusMonths < 6);
 });
+
+test("historical dominance preserves a distant landmark beyond three years and below today's active price window", () => {
+  const months = Array.from({ length: 110 }, (_, i) =>
+    i === 0
+      ? month(i, 200, 100)
+      : i === 40
+        ? month(i, 100, 94)
+        : i === 80
+          ? month(i, 101.2, 95)
+          : i >= 100
+            ? month(i, 400, 390)
+            : month(i, 99, 94),
+  );
+  const snapshots = detectMonthlyZones(months),
+    id = `monthly-high-${months[40].period}`,
+    zone = snapshots.at(-1)!.zones.find((z) => z.id === id);
+  assert.ok(zone?.historical);
+  assert.ok(
+    zone.notableExtrema?.some(
+      (point) => point.session === months[80].session && point.price === 101.2,
+    ),
+  );
+  assert.ok(zone.center < months.at(-1)!.close * 0.5);
+  assert.ok(zone.dominance.radiusMonths >= 24);
+  assert.equal(zone.knownFrom, months[64].session);
+  assert.equal(zone.lower, zone.center * 0.985);
+  assert.equal(zone.upper, zone.center * 1.015);
+  assert.ok(
+    !snapshots
+      .slice(0, 64)
+      .some((s) => s.zones.some((z) => z.id === id && z.historical)),
+  );
+  const extended = detectMonthlyZones([
+    ...months,
+    ...Array.from({ length: 5 }, (_, i) => month(110 + i, 500, 450)),
+  ]);
+  assert.deepEqual(extended.slice(0, snapshots.length), snapshots);
+});

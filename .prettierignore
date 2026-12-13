@@ -1,0 +1,10 @@
+node_modules/
+.next/
+data/
+reference/
+dist/
+coverage/
+config/storage.local.json
+LICENSE
+NOTICE
+package-lock.json

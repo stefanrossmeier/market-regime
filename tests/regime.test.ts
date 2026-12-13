@@ -29,14 +29,12 @@ const close = (a: number, b: number, tolerance = 1e-9) =>
   assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`);
 const dates = sessionsBetween("2016-01-04", "2023-12-29");
 const fixtures = (n = 850): Session[] =>
-  dates
-    .slice(0, n)
-    .map((date, i) => ({
-      date,
-      sp500: 100 * Math.exp(i * 0.0004 + Math.sin(i * 0.27) * 0.017),
-      vix: 18 + 7 * Math.sin(i / 23),
-      availableAt: finalizedAt(date),
-    }));
+  dates.slice(0, n).map((date, i) => ({
+    date,
+    sp500: 100 * Math.exp(i * 0.0004 + Math.sin(i * 0.27) * 0.017),
+    vix: 18 + 7 * Math.sin(i / 23),
+    availableAt: finalizedAt(date),
+  }));
 const prior = (
   trend: RegimeResult["trend"]["state"],
   volatility: RegimeResult["volatility"]["state"] = "NON_HIGH",

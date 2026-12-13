@@ -2,16 +2,8 @@
   "modelVersion": "1.0.0",
   "annualizationSessions": 252,
   "trend": {
-    "lookbacks": [
-      21,
-      63,
-      126
-    ],
-    "weights": [
-      0.2,
-      0.5,
-      0.3
-    ],
+    "lookbacks": [21, 63, 126],
+    "weights": [0.2, 0.5, 0.3],
     "epsilon": 1e-12,
     "initialThreshold": 25,
     "strongThreshold": 60,
