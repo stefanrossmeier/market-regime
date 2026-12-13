@@ -1,11 +1,15 @@
 import { updatePipeline } from "../src/lib/pipeline";
+import { ensureDataWorkspace } from "../src/lib/data-workspace";
 const args = process.argv.slice(2),
   at = args.indexOf("--as-of");
 if (at >= 0 && !args[at + 1]) throw new Error("--as-of requires YYYY-MM-DD");
-updatePipeline({
-  offline: args.includes("--offline"),
-  ...(at >= 0 ? { asOf: args[at + 1] } : {}),
-})
+ensureDataWorkspace()
+  .then(() =>
+    updatePipeline({
+      offline: args.includes("--offline"),
+      ...(at >= 0 ? { asOf: args[at + 1] } : {}),
+    }),
+  )
   .then((r) =>
     console.log(
       JSON.stringify(

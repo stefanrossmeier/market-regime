@@ -1,15 +1,19 @@
-# Market Regime Observatory
+# Market Regime
 
 A local daily S&P 500 chart with six market regimes derived from directional momentum and realized / implied volatility. Choose a time span and inspect the background bands. Toggle **Log scale** to compare percentage moves; linear scale is the default. Both views use the same closing prices and regime results, with no extra precomputed dataset. Node 24, TypeScript, Next.js and Recharts; no trading signals, prepared strategies or calculation editor.
 
 ## Run locally
 
 ```sh
+git clone https://github.com/stefanrossmeier/market-regime.git
+cd market-regime
 npm ci
-npm run update
+npm run data:download
 npm run build
 npm start
 ```
+
+The download command creates a separate sibling `market-regime-data` local Git workspace and fetches fresh provider inputs. It does not clone the owner’s private data repo or require access to it. `npm run update` performs the same fresh-download pipeline; normal refreshes never require the historical prototype archive.
 
 Open [127.0.0.1:3000](http://127.0.0.1:3000). `./scripts/start.sh` handles first-run download and build; `PORT=3100 ./scripts/start.sh` selects another port. For development: `npm run dev`. The app binds to loopback and mutation endpoints reject cross-origin requests.
 
@@ -29,7 +33,7 @@ All parameters are validated in [config/regime.json](config/regime.json). A conf
 ## Medallion data
 
 ```text
-data/                              # ignored runtime data
+../market-regime-data/data/        # separate local/private data checkout
   bronze/<run-id>/
     sp500.json, vix.json            # exact immutable provider responses
     manifest.json                  # URLs, retrieval times, SHA-256, exclusions
@@ -47,7 +51,7 @@ data/                              # ignored runtime data
   update-status.json, update-output.log
 ```
 
-Set `REGIME_DATA_DIR=/absolute/path` to use another runtime directory. Each update uses the existing exclusive process lock and atomic pointer publication. Old runs and inputs remain on disk; nothing automatically deletes them. Runtime data stays out of Git. Historical reference inputs, provider datasets, generated numerical reports and market-data screenshots are also ignored. See [data boundaries and sharing](docs/data-policy.md).
+Storage is configured by [config/storage.json](config/storage.json), defaulting to `../market-regime-data/data`. Instance overrides belong in ignored `config/storage.local.json`; `REGIME_STORAGE_CONFIG` can select a complete alternate config. Set `REGIME_DATA_DIR=/absolute/path` for standalone storage instead of a Git workspace. See [data checkout and reconstruction](docs/data-storage.md). Each update uses the existing exclusive process lock and atomic pointer publication. Old runs and inputs remain on disk; nothing automatically deletes them. Runtime data stays out of the application Git repository. The data checkout can be committed and backed up to a separate private remote; refreshes write its working tree and do not automatically commit or push it. Historical reference inputs, provider datasets, generated numerical reports and market-data screenshots are also ignored. See [data boundaries and sharing](docs/data-policy.md).
 
 ```sh
 # No network: replay the current run's checksummed bronze inputs.
@@ -76,7 +80,7 @@ Synthetic tests cover numerical formulas / boundaries, 778-close warm-up, sessio
 
 ## Migration and scope
 
-Version 2 removes the monthly Buy / Neutral / Sell model, fixed calculations, editor, symbol / import controls and strategy / backtesting / turning-point pages and APIs. Earlier code definitions remain in Git history; old reports and input datasets are retained only in local archives and runtime snapshots. `GET /api/dashboard` now has schema `regime-v1`; legacy API consumers must use the new result contract. An old current pointer can be migrated without network using `npm run rebuild`; the startup script does this automatically. Old runtime files are preserved. `reference/` is an ignored local archive, is excluded from Git history and is no longer a runtime dependency.
+Version 2 removes the monthly Buy / Neutral / Sell model, fixed calculations, editor, symbol / import controls and strategy / backtesting / turning-point pages and APIs. Earlier code definitions remain in Git history; old reports and input datasets are retained only in local archives and runtime snapshots. `GET /api/dashboard` now has schema `regime-v1`; legacy API consumers must use the new result contract. An old current pointer can be migrated without network using `npm run rebuild`; the startup script does this automatically. Old runtime files are preserved. Legacy `reference/` material is retained in the private data checkout, is excluded from the application Git history and is no longer a runtime dependency.
 
 The app has one price chart, regime bands, preset/custom date ranges, per-session hover detail and a compact end-of-span reading. Two experimental recovery overlays are available on the main chart: bullish MACD signal-line crossovers (dashed amber) and price reclaiming SMA50 (dotted blue). Both are enabled by default and have independent visibility switches. They retain the researched reversal-context restriction and 22-session per-rule cooldown. These overlays do not change regime classification. Optional quote diagnostics, HMMs, parameter fitting and trade execution remain outside this version.
 
@@ -86,7 +90,7 @@ The existing six-regime model remains unchanged. The user selected bullish MACD 
 
 Main-chart markers update automatically with each normal data refresh and are saved as `gold/<run-id>/chart-signals.json`. `GET /api/signals` returns only the two selected causal signal types, without future-outcome labels. Older retained snapshots are supported without a network download or research rerun. Overlapping signals on the same session alternate their line colors; daily hover lists both. Availability remains after 18:00 New York, including early-close days.
 
-Run `npm run research:warnings` against the current successful snapshot to reproduce the full research experiment. It writes an audit under `data/gold/<run-id>/warning-research/` and an aggregate report in the ignored `data/reports/` directory (or under `REGIME_DATA_DIR`); it never republishes `current.json` or changes regime results. After a normal data refresh, rerun the research command before using the preview. All candidate occurrences are shown, including failed and not-yet-matured warnings. No marker is filtered or colored using its future outcome.
+Run `npm run research:warnings` against the current successful snapshot to reproduce the full research experiment. It writes an audit under the configured `data/gold/<run-id>/warning-research/` and an aggregate report in the data checkout’s `data/reports/` directory (or under `REGIME_DATA_DIR`); it never republishes `current.json` or changes regime results. After a normal data refresh, rerun the research command before using the preview. All candidate occurrences are shown, including failed and not-yet-matured warnings. No marker is filtered or colored using its future outcome.
 
 The [frozen protocol](docs/warning-research-protocol.md) specifies 21 candidates, timing, fixed parameters, return / sustained-turn targets, split-boundary purging and validation-only selection. See [research methodology](docs/warning-research.md). Measured findings and machine-readable aggregate results remain local under the configured data directory. Classic patterns are explicit close-only adaptations; candlestick, volume and breadth rules need different data and are not claimed here. Historical data is latest-vintage; exact original publication vintages are unavailable.
 

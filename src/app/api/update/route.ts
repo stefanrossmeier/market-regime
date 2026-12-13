@@ -1,7 +1,8 @@
 import path from "node:path";
 import fs from "node:fs/promises";
 import { spawn } from "node:child_process";
-import { PROJECT_ROOT, dataRoot } from "@/lib/config";
+import { PROJECT_ROOT } from "@/lib/config";
+import { ensureDataWorkspace } from "@/lib/data-workspace";
 import { acquireLock, jsonFile, updateStatus } from "@/lib/storage";
 import type { UpdateStatus } from "@/lib/regime-types";
 import { localRequest, errorResponse } from "@/lib/http";
@@ -10,7 +11,7 @@ export async function POST(request: Request) {
   let release: (() => Promise<void>) | undefined;
   try {
     localRequest(request);
-    const root = dataRoot();
+    const root = (await ensureDataWorkspace()).dataDirectory;
     release = await acquireLock(path.join(root, "launch"));
     const last = await jsonFile<UpdateStatus>(
       path.join(root, "update-status.json"),

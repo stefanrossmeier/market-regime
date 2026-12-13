@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { readFileSync } from "node:fs";
+import { resolveStorageLocation } from "./storage-config";
 import { DEFAULT_CONFIG, validateConfig } from "./regime-config";
 function locateRoot() {
   for (const start of [
@@ -12,7 +13,7 @@ function locateRoot() {
       try {
         if (
           JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"))
-            .name === "market-regime-observatory"
+            .name === "market-regime"
         )
           return dir;
       } catch {}
@@ -25,7 +26,7 @@ function locateRoot() {
 }
 export const PROJECT_ROOT = locateRoot();
 export const dataRoot = () =>
-  path.resolve(PROJECT_ROOT, process.env.REGIME_DATA_DIR || "data");
+  resolveStorageLocation(PROJECT_ROOT).dataDirectory;
 export function readRegimeConfig() {
   const config = JSON.parse(
     readFileSync(path.join(PROJECT_ROOT, "config/regime.json"), "utf8"),

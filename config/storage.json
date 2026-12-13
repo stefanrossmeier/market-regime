@@ -1,0 +1,7 @@
+{
+  "schema": "market-regime-storage-v1",
+  "repositoryPath": "../market-regime-data",
+  "dataSubdirectory": "data",
+  "remoteUrl": null,
+  "branch": "main"
+}

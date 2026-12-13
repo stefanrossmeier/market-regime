@@ -56,7 +56,7 @@ export async function acquireLock(root = dataRoot()) {
         }
       } catch {
         throw new Error(
-          "Update lock is unreadable; inspect data/.update.lock before retrying",
+          "Update lock is unreadable; inspect the configured data directory’s .update.lock before retrying",
         );
       }
       if (alive) throw new Error("An update or import is already running");

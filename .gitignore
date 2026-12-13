@@ -26,3 +26,7 @@ docs/*-results.json
 *.tar
 *.tar.gz
 *.tgz
+
+# Instance-specific private data-repository configuration.
+config/storage.local.json
+market-regime-data/

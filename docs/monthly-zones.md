@@ -55,7 +55,7 @@ Tests use invented daily and monthly prices to check that a remarkable trough or
 
 ## Medallion persistence and limitations
 
-Normal updates write `silver/<run-id>/sp500-ohlc.json`, `sp500-monthly-ohlc.json` (including exact extrema dates/closes), and `gold/<run-id>/monthly-zones.json`. The configuration is versioned as `monthly-zones-v2`; incompatible saved v1 results are rebuilt from checksummed bronze. `GET /api/zones` supports older runs without another network download.
+Normal updates write to the configured data directory in the separate data checkout: `silver/<run-id>/sp500-ohlc.json`, `sp500-monthly-ohlc.json` (including exact extrema dates/closes), and `gold/<run-id>/monthly-zones.json`. The configuration is versioned as `monthly-zones-v2`; incompatible saved v1 results are rebuilt from checksummed bronze. `GET /api/zones` supports older runs without another network download.
 
 History starts in 1990. The recorded high is the high of that available history, not independently verified coverage of all earlier dates. Historical quotes are latest-vintage; original release timestamps and later provider corrections remain limitations. The detector is an explicit approximation of discretionary chart drawing, not a proven trading forecast. Weekly and quarterly families remain outside this version.
 
