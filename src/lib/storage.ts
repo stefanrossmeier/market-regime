@@ -2,7 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { dataRoot } from "./config";
-import type { Dashboard, UpdateStatus } from "./types";
+import type { RegimeReport, UpdateStatus } from "./regime-types";
+import { latestEligibleSession } from "./calendar";
 export const sha256 = (s: string | Buffer) =>
   createHash("sha256").update(s).digest("hex");
 export async function jsonFile<T>(file: string): Promise<T> {
@@ -67,15 +68,30 @@ export async function acquireLock(root = dataRoot()) {
 export async function updateStatus(status: UpdateStatus, root = dataRoot()) {
   await atomicJson(path.join(root, "update-status.json"), status);
 }
-export async function readDashboard(root = dataRoot()): Promise<Dashboard> {
+export async function readDashboard(
+  root = dataRoot(),
+  cutoff = new Date().toISOString(),
+): Promise<RegimeReport> {
   const pointer = await jsonFile<{ runId: string }>(
     path.join(root, "current.json"),
   );
   if (!/^[a-zA-Z0-9_-]+$/.test(pointer.runId))
     throw new Error("Invalid run pointer");
-  return jsonFile<Dashboard>(
+  const report = await jsonFile<RegimeReport>(
     path.join(root, "gold", pointer.runId, "dashboard.json"),
   );
+  if (report.schema !== "regime-v1")
+    throw new Error(
+      "The retained snapshot uses the retired workbench model. Refresh data or run npm run rebuild to migrate it.",
+    );
+  const eligible = latestEligibleSession(cutoff);
+  if (report.latest && report.latest.asOfSession < eligible) {
+    report.status = "STALE";
+    report.warnings.push(
+      `Latest eligible session ${eligible}; last valid classification remains effective ${report.latest.asOfSession}. Refresh data to repair missing closes.`,
+    );
+  }
+  return report;
 }
 export async function runHistory(root = dataRoot()) {
   const dirs = await fs.readdir(path.join(root, "gold")).catch(() => []);
@@ -83,14 +99,15 @@ export async function runHistory(root = dataRoot()) {
     dirs.map(async (id) => {
       try {
         await fs.access(path.join(root, "gold", id, "complete.json"));
-        const r = await jsonFile<Dashboard>(
+        const r = await jsonFile<RegimeReport>(
           path.join(root, "gold", id, "dashboard.json"),
         );
+        if (r.schema !== "regime-v1") return null;
         return {
           runId: r.runId,
-          generatedAt: r.generatedAt,
-          asOf: r.asOf,
-          ruleVersion: r.ruleVersion,
+          calculatedAt: r.calculatedAt,
+          asOf: r.eligibleSession,
+          modelVersion: r.modelVersion,
         };
       } catch {
         return null;
@@ -99,6 +116,6 @@ export async function runHistory(root = dataRoot()) {
   );
   return history
     .filter((x) => x !== null)
-    .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt))
+    .sort((a, b) => b.calculatedAt.localeCompare(a.calculatedAt))
     .slice(0, 100);
 }

@@ -7,3 +7,22 @@ data/
 coverage/
 next-env.d.ts
 *.tsbuildinfo
+
+# Local historical inputs, private prototype archives, and market-data reports.
+reference/
+docs/local/
+docs/screenshots/
+docs/*-results.json
+*.csv
+*.tsv
+*.parquet
+*.arrow
+*.feather
+*.bundle
+*.sqlite
+*.sqlite3
+*.db
+*.zip
+*.tar
+*.tar.gz
+*.tgz

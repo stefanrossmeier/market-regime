@@ -1,6 +1,7 @@
 import { updatePipeline } from "../src/lib/pipeline";
 const args = process.argv.slice(2),
   at = args.indexOf("--as-of");
+if (at >= 0 && !args[at + 1]) throw new Error("--as-of requires YYYY-MM-DD");
 updatePipeline({
   offline: args.includes("--offline"),
   ...(at >= 0 ? { asOf: args[at + 1] } : {}),
@@ -10,11 +11,10 @@ updatePipeline({
       JSON.stringify(
         {
           runId: r.runId,
-          asOf: r.asOf,
-          commonStart: r.commonStart,
-          rows: r.rows.length,
-          latest: r.rows.at(-1)?.candidateState,
-          confirmed: r.rows.at(-1)?.confirmedState,
+          status: r.status,
+          eligibleSession: r.eligibleSession,
+          classifiedSessions: r.rows.filter((x) => x.result).length,
+          latest: r.latest,
           warnings: r.warnings,
         },
         null,

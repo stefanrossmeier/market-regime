@@ -3,7 +3,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Market Regime Observatory",
   description:
-    "Explainable market conditions, causal monthly features and visible regime transitions.",
+    "Six daily market regimes from S&P 500 trend and VIX / realized volatility.",
 };
 export default function RootLayout({
   children,

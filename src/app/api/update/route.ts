@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { PROJECT_ROOT, dataRoot } from "@/lib/config";
 import { acquireLock, jsonFile, updateStatus } from "@/lib/storage";
-import type { UpdateStatus } from "@/lib/types";
+import type { UpdateStatus } from "@/lib/regime-types";
 import { localRequest, errorResponse } from "@/lib/http";
 export const runtime = "nodejs";
 export async function POST(request: Request) {

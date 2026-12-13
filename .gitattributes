@@ -1,2 +1,1 @@
-# Preserve archival provider bytes (including CRLF); review via hashes/metadata.
-reference/*-original.csv -text -diff
+* text=auto

@@ -1,0 +1,34 @@
+{
+  "modelVersion": "1.0.0",
+  "annualizationSessions": 252,
+  "trend": {
+    "lookbacks": [
+      21,
+      63,
+      126
+    ],
+    "weights": [
+      0.2,
+      0.5,
+      0.3
+    ],
+    "epsilon": 1e-12,
+    "initialThreshold": 25,
+    "strongThreshold": 60,
+    "entryThreshold": 30,
+    "exitThreshold": 20
+  },
+  "volatility": {
+    "realizedLookback": 21,
+    "percentileLookback": 756,
+    "realizedWeight": 0.4,
+    "impliedWeight": 0.6,
+    "lowBoundary": 25,
+    "highBoundary": 70,
+    "extremeBoundary": 90,
+    "entryThreshold": 75,
+    "exitThreshold": 65
+  },
+  "emaSpan": 5,
+  "hysteresis": true
+}

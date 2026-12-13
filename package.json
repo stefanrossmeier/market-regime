@@ -1,6 +1,6 @@
 {
   "name": "market-regime-observatory",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "engines": {
     "node": ">=24.0.0"
@@ -11,13 +11,12 @@
     "start": "next start --hostname 127.0.0.1",
     "update": "node --import tsx scripts/update.ts",
     "rebuild": "node --import tsx scripts/update.ts --offline",
-    "import": "node --import tsx scripts/import.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write src tests scripts/*.ts docs/*.md README.md next.config.ts tsconfig.json package.json"
+    "format": "prettier --write src tests scripts/*.ts docs/*.md README.md next.config.ts tsconfig.json package.json",
+    "research:warnings": "node --import tsx scripts/research-warnings.ts"
   },
   "dependencies": {
-    "csv-parse": "7.0.3",
     "lucide-react": "1.80.0",
     "next": "16.4.6",
     "react": "19.3.1",
